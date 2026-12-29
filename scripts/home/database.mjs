@@ -37,7 +37,7 @@ if(!context.startsWith('unix://') || process.env.DOCKER_HOST) throw Error('Selec
 if(!fs.existsSync(base)){
   const stage=fs.mkdtempSync(path.join(home,'setup-'));
   run('curl',['-fsSL','--retry','3','https://codeload.github.com/supabase/supabase/tar.gz/'+revision,'-o','source.tgz'],{cwd:stage});
-  run('tar',['-xzf','source.tgz','--strip-components=1','supabase-'+revision+'/docker'],{cwd:stage});
+  run('tar',['-xzpf','source.tgz','--strip-components=1','supabase-'+revision+'/docker'],{cwd:stage});
   const cwd=path.join(stage,'docker');
   fs.copyFileSync(path.join(cwd,'.env.example'),path.join(cwd,'.env'));
   run('sh',['utils/generate-keys.sh','--update-env'],{cwd,stdio:'ignore'});
@@ -89,7 +89,7 @@ if(marker==='f'){
       query=query.slice(query.indexOf('INSERT INTO life_aspects')).trim().replace(/;\s*-- Note:[\s\S]*$/,' ON CONFLICT (id) DO UPDATE SET name=excluded.name, icon=excluded.icon, color=excluded.color, display_order=excluded.display_order;');
     }
     if(name==='00021_conversation_persistence.sql')query=query.slice(query.indexOf('ALTER TABLE conversations'));
-    if(/^\s*(TRUNCATE|BEGIN;|COMMIT;|DROP TABLE)\b/im.test(query))throw Error('Review unsafe migration '+name);
+    if(/^\s*(TRUNCATE\b|BEGIN;|COMMIT;|DROP TABLE\b)/im.test(query))throw Error('Review unsafe migration '+name);
     return ['\\echo '+name,query];
   });
   sql([`begin;
@@ -122,7 +122,7 @@ async function request(endpoint,body,token=anon,method='POST'){
   return text?JSON.parse(text):null;
 }
 const count=sql('select count(*) from auth.users;');
-if(count==='0'||test){
+if(count==='0'){
   const email=test?'owner@example.invalid':await (async()=>{
     if(!process.stdin.isTTY||!process.stdout.isTTY)throw Error('Run in an interactive terminal');
     const rl=createInterface({input:process.stdin,output:process.stdout});
@@ -137,6 +137,7 @@ if(count==='0'||test){
   const prefs=await request('/rest/v1/user_preferences?select=user_id',undefined,access_token,'GET');
   assert.equal(prefs[0]?.user_id,user.id);
   if(test){
+    fs.writeFileSync(path.join(home,'ci-login.json'),JSON.stringify({email,password}),{mode:0o600});
     const book={sample:'test'};
     await request('/rest/v1/journals',{user_id:user.id,book},access_token);
     const second=await request('/auth/v1/token?grant_type=password',{email,password});

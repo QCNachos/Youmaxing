@@ -18,3 +18,12 @@ jobs:
           node-version: 22
       - name: Start a clean isolated database and test account sessions
         run: node scripts/home/database.mjs --test
+      - name: Verify login through Next and synchronize two sessions
+        run: |
+          npm ci
+          node scripts/home/smoke.mjs
+      - name: Show sanitized container errors
+        if: failure()
+        run: |
+          cd "$HOME/.youmaxing-home/docker"
+          docker compose -p youmaxing-home -f home.json logs --tail 80 auth db rest api-gw 2>&1 | grep -iE 'error|failed|fatal|denied|unhealthy' | sed -E 's/[[:alnum:]_+\/=-]{24,}/[redacted]/g' | tail -20 || true
