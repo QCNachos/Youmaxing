@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
+import { cliEnv, phoneStatus } from './phone.mjs';
+
 const root=fileURLToPath(new URL('../../',import.meta.url));
 process.chdir(root);
 const run=(command,args,env=process.env)=>execFileSync(command,args,{stdio:'inherit',env});
@@ -45,6 +47,12 @@ if(process.argv.includes('--runtime-check')){
   console.log('Youmaxing Node '+version+' is ready.');
   process.exit(0);
 }
+if(process.argv.includes('--phone-check')){
+  const check=phoneStatus();
+  if(check.reason)stop(check.reason);
+  console.log('Tailscale is connected and has a private hostname.');
+  process.exit(0);
+}
 if(process.argv.includes('--stop')){
   run(process.execPath,['scripts/home/database.mjs','--stop']);
   process.exit(0);
@@ -55,18 +63,15 @@ try{
 }catch{
   stop('Open Docker Desktop, wait until it says the engine is running, then retry. Download: https://www.docker.com/products/docker-desktop/');
 }
-const phone=process.argv.includes('--phone');
-const ts=existsSync('/Applications/Tailscale.app/Contents/MacOS/Tailscale')?'/Applications/Tailscale.app/Contents/MacOS/Tailscale':'tailscale';
-let site='http://localhost:3321';
-if(phone){
-  let status;
-  try{
-    status=JSON.parse(execFileSync(ts,['status','--json'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}));
-  }catch{
-    stop('Open Tailscale and connect your Mac. For Mac only, run node scripts/home/start.mjs without --phone.');
+const phone=process.argv.includes('--phone') ? phoneStatus() : {};
+const site=phone.site || 'http://localhost:3321';
+if(phone.reason){
+  console.warn('Phone access unavailable: '+phone.reason);
+  const configFile=join(homedir(),'.youmaxing-home','app.json');
+  if(existsSync(configFile) && JSON.parse(readFileSync(configFile,'utf8')).NEXT_PUBLIC_SUPABASE_URL!==site){
+    stop('Keeping your existing phone setup. Reconnect Tailscale or explicitly run without --phone for Mac only.');
   }
-  if(!status.Self?.DNSName||status.BackendState!=='Running')stop('Connect Tailscale on your Mac first');
-  site='https://'+status.Self.DNSName.replace(/\.$/,'')+':8443';
+  console.warn('Continuing on your Mac at '+site+'/login. After connecting Tailscale, stop with Ctrl+C and restart with --phone.');
 }
 run(process.execPath,['scripts/home/database.mjs'],{...process.env,YOUMAXING_SITE:site});
 const config=readFileSync(join(homedir(),'.youmaxing-home','app.json'),'utf8');
@@ -78,7 +83,13 @@ if(!existsSync(stamp)||!existsSync('node_modules/.bin/next')||readFileSync(stamp
   run('npm',['run','build'],env);
   writeFileSync(stamp,checksum);
 }
-if(phone)run(ts,['serve','--bg','--https=8443','http://127.0.0.1:3321']);
+if(phone.command){
+  try{
+    run(phone.command,['serve','--bg','--https=8443','http://127.0.0.1:3321'],cliEnv);
+  }catch{
+    stop('Tailscale Serve did not start. Follow any HTTPS instructions above and retry, or run without --phone for Mac only.');
+  }
+}
 const app=spawn('node_modules/.bin/next',['start','-H','127.0.0.1','-p','3321'],{env,stdio:'inherit'});
 app.on('exit',code=>{process.exitCode=code??0});
 console.log('Full app: '+site+'/login\nAccount journal: '+site+'/journal.html');

@@ -15,6 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20.20.2'
+      - run: node --test tests/home-phone.test.mjs
       - name: Run the launcher twice with Node 20 and retain system Node
         run: |
           set -eo pipefail

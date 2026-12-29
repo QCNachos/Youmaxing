@@ -16,6 +16,8 @@ cd "$HOME/Youmaxing-Home"
 node scripts/home/start.mjs --phone
 ```
 
+If Tailscale is missing or disconnected on first launch, setup continues on the Mac. To check phone readiness without starting Docker, run `node scripts/home/start.mjs --phone-check`. When both devices are connected, stop the Mac-only app with Ctrl+C and restart with `--phone`. Your local account and database stay in place. An existing phone installation will not silently change its address.
+
 Enter your preferred email in Terminal. A password is generated and displayed once. Save it immediately in your password manager. The account is local and already confirmed. No email will arrive. Public signup is disabled. If Tailscale prompts you to enable HTTPS or Serve, follow its instructions. Use the printed HTTPS address on both devices. Avoid Tailscale Funnel or router port forwarding.
 
 Sign in at /login. Finish onboarding if prompted. Open Journal, then save a test day and reload on your other device. Use the account URL ending in /journal.html. The ?device=1 option saves only to one browser. Changes appear after a reload. Save before switching devices.
