@@ -4,12 +4,14 @@ Use your Mac as the host for one private account. This runs a separate copy of t
 
 ## First launch on a Mac
 
-Install [Node 24 LTS](https://nodejs.org/en/download), [Docker Desktop for personal use](https://www.docker.com/products/docker-desktop/) and Git. Open Docker Desktop. For phone access install [Tailscale](https://tailscale.com/download) on your Mac and phone and sign in to the same personal network on both. Use a private network you control. Other devices allowed by your network policy can reach the login page.
+If you have Node 20 and npm, keep them. The launcher downloads Node 24 once under ~/.youmaxing-home/runtime for this app only. No Homebrew is needed. Run `node scripts/home/start.mjs --runtime-check` to verify the runtime independently.
+
+For a new Mac, install [Node 24 LTS](https://nodejs.org/en/download), [Docker Desktop for personal use](https://www.docker.com/products/docker-desktop/) and Git. Open Docker Desktop. For phone access install [Tailscale](https://tailscale.com/download) on your Mac and phone and sign in to the same personal network on both. Use a private network you control. Other devices allowed by your network policy can reach the login page.
 
 Run in Terminal using a new checkout. The first run downloads containers, installs packages and builds the app.
 
 ```sh
-git clone https://github.com/QCNachos/Youmaxing.git "$HOME/Youmaxing-Home"
+git clone -b feature/private-home https://github.com/QCNachos/Youmaxing.git "$HOME/Youmaxing-Home"
 cd "$HOME/Youmaxing-Home"
 node scripts/home/start.mjs --phone
 ```

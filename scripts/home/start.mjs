@@ -1,24 +1,71 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 process.chdir(root);
 const run=(command,args,env=process.env)=>execFileSync(command,args,{stdio:'inherit',env});
-if(Number(process.versions.node.split('.')[0])<22)throw Error('Install Node 22 or 24 LTS');
+function stop(message){
+  console.error('Youmaxing: '+message);
+  process.exit(1);
+}
+
+// npm installs the runtime in a private prefix, outside the app's npm ci tree.
+if(Number(process.versions.node.split('.')[0])<22){
+  const prefix=join(homedir(),'.youmaxing-home','runtime');
+  const node=join(prefix,'node_modules','.bin','node');
+  if(!existsSync(node)){
+    mkdirSync(prefix,{recursive:true,mode:0o700});
+    console.log('Preparing Node 24 for Youmaxing only. Your system Node is unchanged.');
+    try{
+      run('npm',['install','--prefix',prefix,'--no-save','--no-package-lock','--no-audit','--no-fund','node@24']);
+    }catch{
+      stop('Could not download Node 24 with npm. Check your connection or install Node 24 from https://nodejs.org/en/download');
+    }
+  }
+  if(!existsSync(node)||!execFileSync(node,['--version'],{encoding:'utf8'}).startsWith('v24.')){
+    stop('Private Node runtime unavailable. Install Node 24 from https://nodejs.org/en/download');
+  }
+  const child=spawnSync(node,process.argv.slice(1),{
+    stdio:'inherit',env:{...process.env,PATH:dirname(node)+':'+process.env.PATH}
+  });
+  if(child.error)stop(child.error.message);
+  process.exit(child.status??1);
+}
+if(process.platform==='darwin'){
+  const tools=['/Applications/Docker.app/Contents/Resources/bin',join(homedir(),'.docker','bin')];
+  process.env.PATH=[process.env.PATH,...tools].join(':');
+}
+if(process.argv.includes('--runtime-check')){
+  const version=execFileSync('node',['--version'],{encoding:'utf8'}).trim();
+  if(version!==process.version)stop('Child commands use a different Node version.');
+  console.log('Youmaxing Node '+version+' is ready.');
+  process.exit(0);
+}
 if(process.argv.includes('--stop')){
   run(process.execPath,['scripts/home/database.mjs','--stop']);
   process.exit(0);
+}
+try{
+  execFileSync('docker',['info'],{stdio:'ignore'});
+  execFileSync('docker',['compose','version'],{stdio:'ignore'});
+}catch{
+  stop('Open Docker Desktop, wait until it says the engine is running, then retry. Download: https://www.docker.com/products/docker-desktop/');
 }
 const phone=process.argv.includes('--phone');
 const ts=existsSync('/Applications/Tailscale.app/Contents/MacOS/Tailscale')?'/Applications/Tailscale.app/Contents/MacOS/Tailscale':'tailscale';
 let site='http://localhost:3321';
 if(phone){
-  const status=JSON.parse(execFileSync(ts,['status','--json'],{encoding:'utf8'}));
-  if(!status.Self?.DNSName||status.BackendState!=='Running')throw Error('Connect Tailscale on your Mac first');
+  let status;
+  try{
+    status=JSON.parse(execFileSync(ts,['status','--json'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}));
+  }catch{
+    stop('Open Tailscale and connect your Mac. For Mac only, run node scripts/home/start.mjs without --phone.');
+  }
+  if(!status.Self?.DNSName||status.BackendState!=='Running')stop('Connect Tailscale on your Mac first');
   site='https://'+status.Self.DNSName.replace(/\.$/,'')+':8443';
 }
 run(process.execPath,['scripts/home/database.mjs'],{...process.env,YOUMAXING_SITE:site});

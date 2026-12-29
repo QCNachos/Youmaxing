@@ -8,6 +8,19 @@ on:
 permissions:
   contents: read
 jobs:
+  node20:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.20.2'
+      - name: Run the launcher twice with Node 20 and retain system Node
+        run: |
+          set -eo pipefail
+          node scripts/home/start.mjs --runtime-check | grep 'Youmaxing Node v24[.]'
+          npm_config_offline=true node scripts/home/start.mjs --runtime-check | grep 'Youmaxing Node v24[.]'
+          test "$(node --version)" = "v20.20.2"
   home:
     runs-on: ubuntu-latest
     timeout-minutes: 15
