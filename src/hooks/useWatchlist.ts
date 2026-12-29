@@ -27,6 +27,18 @@ export interface WatchlistInsert {
   status?: WatchStatus;
 }
 
+function toItem(row: import('@/types/database').Database['public']['Tables']['watchlist']['Row']): WatchlistItem {
+  return {
+    ...row,
+    media_type: row.type === 'tv' ? 'tv' : 'movie',
+    status: row.status === 'watching' || row.status === 'watched' ? row.status : 'want_to_watch',
+    user_rating: row.rating,
+    tmdb_id: null,
+    poster_path: null,
+    created_at: row.created_at ?? '',
+  };
+}
+
 export function useWatchlist() {
   const [items, setItems] = useState<WatchlistItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +72,7 @@ export function useWatchlist() {
       const { data, error: fetchError } = await query;
 
       if (fetchError) throw fetchError;
-      setItems(data || []);
+      setItems((data || []).map(toItem));
     } catch (err) {
       console.error('Error fetching watchlist:', err);
       setError('Failed to load watchlist');
@@ -125,9 +137,7 @@ export function useWatchlist() {
         .insert({
           user_id: user.id,
           title: item.title,
-          media_type: item.media_type || 'movie',
-          tmdb_id: item.tmdb_id || null,
-          poster_path: item.poster_path || null,
+          type: item.media_type || 'movie',
           status: item.status || 'want_to_watch',
         })
         .select()
@@ -141,8 +151,9 @@ export function useWatchlist() {
         throw error;
       }
       
-      setItems(prev => [data, ...prev]);
-      return data;
+      const saved = toItem(data);
+      setItems(prev => [saved, ...prev]);
+      return saved;
     } catch (err) {
       console.error('Error adding to watchlist:', err);
       setError('Failed to add item');
@@ -157,7 +168,7 @@ export function useWatchlist() {
 
       const updates: Record<string, unknown> = { status };
       if (rating !== undefined) {
-        updates.user_rating = rating;
+        updates.rating = rating;
       }
 
       const { error } = await supabase
@@ -185,7 +196,7 @@ export function useWatchlist() {
 
       const { error } = await supabase
         .from('watchlist')
-        .update({ user_rating: rating })
+        .update({ rating: rating })
         .eq('id', id);
 
       if (error) throw error;

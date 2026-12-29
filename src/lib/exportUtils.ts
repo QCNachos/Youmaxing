@@ -296,7 +296,7 @@ export function generateGroceryShareText(items: ExportableItem[]): string {
 export function generateMealPlanShareText(days: MealPlanDay[]): string {
   return days
     .map(day => {
-      const meals = [];
+      const meals: string[] = [];
       if (day.breakfast) meals.push(`  Breakfast: ${day.breakfast}`);
       if (day.lunch) meals.push(`  Lunch: ${day.lunch}`);
       if (day.dinner) meals.push(`  Dinner: ${day.dinner}`);

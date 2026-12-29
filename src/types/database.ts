@@ -7,6 +7,20 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+type FoodTable<Row extends { user_id: string }, RequiredKeys extends keyof Row> = {
+  Row: { [K in keyof Row]: Row[K] }
+  Insert: Pick<Row, RequiredKeys> & Partial<Omit<Row, RequiredKeys>>
+  Update: Partial<Row>
+  Relationships: []
+}
+
+type GroceryArchive = Omit<import('../hooks/useGrocery').GroceryList, 'updated_at' | 'is_active'> & {
+  original_list_id: string
+  total_items: number
+  checked_items: number
+  completed_at: string
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -15,6 +29,11 @@ export type Database = {
   }
   public: {
     Tables: {
+      grocery_lists: FoodTable<import('../hooks/useGrocery').GroceryList, 'user_id' | 'name'>
+      grocery_list_archive: FoodTable<GroceryArchive, 'user_id' | 'name' | 'items' | 'original_list_id'>
+      weekly_meal_plans: FoodTable<import('../hooks/useMealPlan').WeeklyMealPlan, 'user_id' | 'week_start' | 'meals'>
+      pantry_items: FoodTable<import('../hooks/useInventory').InventoryItem, 'user_id' | 'name'>
+      recipes: FoodTable<import('../hooks/useRecipes').Recipe, 'user_id' | 'name'>
       journals: {
         Row: { user_id: string; revision: number; book: Json }
         Insert: { user_id: string; revision?: number; book: Json }

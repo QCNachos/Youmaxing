@@ -74,7 +74,8 @@ export function selectModel(
   // If specific model selected, validate it supports tools if needed
   if (requiresTools) {
     const modelInfo = AVAILABLE_MODELS[mode];
-    if (!modelInfo.capabilities.includes('tools')) {
+    const capabilities: readonly string[] = modelInfo.capabilities;
+    if (!capabilities.includes('tools')) {
       console.warn(`Model ${mode} doesn't support tools, falling back to ${MODELS.TOOLS}`);
       return MODELS.TOOLS;
     }

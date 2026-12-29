@@ -26,6 +26,15 @@ export interface SportsActivityInsert {
   activity_date?: string;
 }
 
+function toItem(row: import('@/types/database').Database['public']['Tables']['sports_activities']['Row']): SportsActivity {
+  return {
+    ...row,
+    with_team: row.with_team ?? false,
+    activity_date: row.activity_date ?? row.created_at ?? '',
+    created_at: row.created_at ?? '',
+  };
+}
+
 export function useSports() {
   const [activities, setActivities] = useState<SportsActivity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +78,7 @@ export function useSports() {
       const { data, error: fetchError } = await query;
 
       if (fetchError) throw fetchError;
-      setActivities(data || []);
+      setActivities((data || []).map(toItem));
     } catch (err) {
       console.error('Error fetching sports activities:', err);
       setError('Failed to load activities');
@@ -145,8 +154,9 @@ export function useSports() {
 
       if (error) throw error;
       
-      setActivities(prev => [data, ...prev]);
-      return data;
+      const saved = toItem(data);
+      setActivities(prev => [saved, ...prev]);
+      return saved;
     } catch (err) {
       console.error('Error logging activity:', err);
       setError('Failed to log activity');
