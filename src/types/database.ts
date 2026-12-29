@@ -15,6 +15,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      journals: {
+        Row: { user_id: string; revision: number; book: Json }
+        Insert: { user_id: string; revision?: number; book: Json }
+        Update: { revision?: number; book?: Json }
+        Relationships: []
+      }
       ai_message_log: {
         Row: {
           created_at: string | null

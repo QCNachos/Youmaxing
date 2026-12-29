@@ -25,7 +25,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/(.*)',
+        source: '/journal.html',
+        headers: securityHeaders.map(header => header.key === 'Permissions-Policy'
+          ? { ...header, value: header.value.replace('microphone=()', 'microphone=(self)') }
+          : header),
+      },
+      {
+        source: '/((?!journal\\.html$).*)',
         headers: securityHeaders,
       },
     ];

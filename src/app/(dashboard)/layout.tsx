@@ -900,6 +900,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="flex-1 flex flex-col h-full overflow-hidden relative">
           {/* Top Controls - Theme Toggle & View Toggle */}
           <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => router.push('/journal.html')}>
+              Journal
+            </Button>
             {/* View Mode Toggle */}
             <Button
               variant="outline"
