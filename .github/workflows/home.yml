@@ -1,0 +1,20 @@
+name: Private home database
+on:
+  pull_request:
+    paths:
+      - 'scripts/home/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/home.yml'
+permissions:
+  contents: read
+jobs:
+  home:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start a clean isolated database and test account sessions
+        run: node scripts/home/database.mjs --test

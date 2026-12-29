@@ -22,6 +22,13 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  async rewrites() {
+    if (process.env.YOUMAXING_HOME !== '1' || process.env.VERCEL) return [];
+    return ['auth', 'rest', 'realtime'].map(service => ({
+      source: '/' + service + '/v1/:path*',
+      destination: 'http://127.0.0.1:58421/' + service + '/v1/:path*',
+    }));
+  },
   async headers() {
     return [
       {
