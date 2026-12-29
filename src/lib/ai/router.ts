@@ -102,7 +102,7 @@ async function callOpenAIWithUserKey(
   const startTime = Date.now();
   const response = await openai.chat.completions.create({
     model: 'gpt-4',
-    messages: messages as any,
+    messages: messages.map(({ role, content }) => ({ role, content })),
     temperature: 0.7,
     max_tokens: 1000,
   });
@@ -134,7 +134,7 @@ async function callAnthropicWithUserKey(
   const response = await anthropic.messages.create({
     model: 'claude-3-sonnet-20240229',
     max_tokens: 1000,
-    messages: messages.filter(m => m.role !== 'system') as any,
+    messages: messages.filter((m): m is AIMessage & {role: 'user' | 'assistant'} => m.role !== 'system'),
   });
   
   const responseTime = Date.now() - startTime;
@@ -167,7 +167,7 @@ async function callOpenAIWithOurKey(
   const startTime = Date.now();
   const response = await openai.chat.completions.create({
     model,
-    messages: messages as any,
+    messages: messages.map(({ role, content }) => ({ role, content })),
     temperature: 0.7,
     max_tokens: 1000,
   });
@@ -203,7 +203,7 @@ async function callAnthropicWithOurKey(
   const response = await anthropic.messages.create({
     model,
     max_tokens: 1000,
-    messages: messages.filter(m => m.role !== 'system') as any,
+    messages: messages.filter((m): m is AIMessage & {role: 'user' | 'assistant'} => m.role !== 'system'),
   });
   
   const responseTime = Date.now() - startTime;

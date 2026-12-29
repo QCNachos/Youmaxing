@@ -202,8 +202,11 @@ export function AppStore({ open, onOpenChange, onAppSelect }: AppsDialogProps) {
         finalApps = [...v1CarouselApps, ...additionalApps];
       }
       
-      setLocalCarouselApps(finalApps);
-      setLocalWishlistApps([...new Set(safeWishlistApps)]); // Dedupe wishlist too
+      const frame = requestAnimationFrame(() => {
+        setLocalCarouselApps(finalApps);
+        setLocalWishlistApps([...new Set(safeWishlistApps)]);
+      });
+      return () => cancelAnimationFrame(frame); // Dedupe wishlist too
     }
   }, [open, loading, savedCarouselApps, savedWishlistApps, activeAppIds]);
 

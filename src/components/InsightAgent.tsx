@@ -74,10 +74,10 @@ interface InsightAgentProps {
 export function InsightAgent({ userId }: InsightAgentProps) {
   const [hasClaudeCode, setHasClaudeCode] = useState(false);
   const [enabledPlatforms, setEnabledPlatforms] = useState<AnalysisPlatform[]>([]);
-  const [analysisStatus, setAnalysisStatus] = useState<Record<AnalysisPlatform, {
+  const [analysisStatus, setAnalysisStatus] = useState<Partial<Record<AnalysisPlatform, {
     lastAnalysis?: string;
     insightsCount?: number;
-  }>>({} as any);
+  }>>>({});
   const [profile, setProfile] = useState<UserInsightProfile | null>(null);
   const [showPromptDialog, setShowPromptDialog] = useState(false);
   const [currentPrompt, setCurrentPrompt] = useState('');

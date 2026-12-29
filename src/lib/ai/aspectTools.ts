@@ -5,6 +5,7 @@
  * via natural language conversation.
  */
 
+import { geocodeLocation } from '../geocoding';
 import type OpenAI from 'openai';
 import { createClient } from '@/lib/supabase/server';
 import { format } from 'date-fns';
@@ -1437,7 +1438,7 @@ async function getSportActivities(userId: string, args: Record<string, unknown>)
   }
 
   const summary = data.slice(0, 5).map(a => 
-    `${a.sport}${a.duration_minutes ? ` (${a.duration_minutes}min)` : ''} - ${format(new Date(a.activity_date), 'MMM d')}`
+    `${a.sport}${a.duration_minutes ? ` (${a.duration_minutes}min)` : ''} - ${a.activity_date ? format(new Date(a.activity_date), 'MMM d') : 'undated'}`
   ).join(', ');
 
   return {
@@ -1475,7 +1476,7 @@ async function deleteSportActivity(userId: string, args: Record<string, unknown>
 
   return {
     success: true,
-    message: `Deleted ${activity.sport} activity from ${format(new Date(activity.activity_date), 'MMM d')}`,
+    message: `Deleted ${activity.sport} activity from ${activity.activity_date ? format(new Date(activity.activity_date), 'MMM d') : 'undated'}`,
   };
 }
 
@@ -1551,7 +1552,7 @@ async function getProjects(userId: string, args: Record<string, unknown>): Promi
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
 
-  if (args.status) {
+  if (typeof args.status === 'string' && args.status) {
     query = query.eq('status', args.status);
   }
 
@@ -1621,6 +1622,7 @@ async function createEvent(userId: string, args: Record<string, unknown>): Promi
       title: args.title as string,
       description: (args.description as string) || null,
       aspect: (args.aspect as string) || 'events',
+      type: 'event',
       start_date: startDate,
       end_date: (args.end_date as string) || null,
       all_day: (args.all_day as boolean) || false,
@@ -1654,7 +1656,7 @@ async function getUpcomingEvents(userId: string, args: Record<string, unknown>):
     .lte('start_date', futureDate.toISOString())
     .order('start_date', { ascending: true });
 
-  if (args.aspect) {
+  if (typeof args.aspect === 'string' && args.aspect) {
     query = query.eq('aspect', args.aspect);
   }
 
@@ -1725,8 +1727,8 @@ async function getRecentWorkouts(userId: string, args: Record<string, unknown>):
     .from('training_logs')
     .select('*')
     .eq('user_id', userId)
-    .gte('workout_date', startDate.toISOString())
-    .order('workout_date', { ascending: false });
+    .gte('completed_at', startDate.toISOString())
+    .order('completed_at', { ascending: false });
 
   if (error) {
     return { success: false, message: 'Failed to fetch workouts' };
@@ -1741,7 +1743,7 @@ async function getRecentWorkouts(userId: string, args: Record<string, unknown>):
   }
 
   const summary = data.slice(0, 5).map(w => 
-    `${w.workout_type}${w.duration_minutes ? ` (${w.duration_minutes}min)` : ''}`
+    `${w.title}${w.duration_minutes ? ` (${w.duration_minutes}min)` : ''}`
   ).join(', ');
 
   return {
@@ -1759,8 +1761,8 @@ async function deleteWorkout(userId: string, args: Record<string, unknown>): Pro
     .from('training_logs')
     .select('*')
     .eq('user_id', userId)
-    .ilike('workout_type', `%${workoutDesc}%`)
-    .order('workout_date', { ascending: false })
+    .ilike('title', `%${workoutDesc}%`)
+    .order('completed_at', { ascending: false })
     .limit(1);
 
   if (fetchError || !workouts || workouts.length === 0) {
@@ -1776,7 +1778,7 @@ async function deleteWorkout(userId: string, args: Record<string, unknown>): Pro
     return { success: false, message: 'Failed to delete workout' };
   }
 
-  return { success: true, message: `Deleted ${workouts[0].workout_type} workout` };
+  return { success: true, message: `Deleted ${workouts[0].title} workout` };
 }
 
 // ============================================================================
@@ -1792,7 +1794,7 @@ async function addToWatchlist(userId: string, args: Record<string, unknown>): Pr
     .insert({
       user_id: userId,
       title: args.title as string,
-      media_type: (args.media_type as string) || 'movie',
+      type: (args.media_type as string) || 'movie',
       status: 'want_to_watch',
     })
     .select()
@@ -1822,7 +1824,7 @@ async function getWatchlist(userId: string, args: Record<string, unknown>): Prom
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
 
-  if (args.status) {
+  if (typeof args.status === 'string' && args.status) {
     query = query.eq('status', args.status);
   }
 
@@ -1877,7 +1879,7 @@ async function updateWatchStatus(userId: string, args: Record<string, unknown>):
 
   const updates: Record<string, unknown> = { status: newStatus };
   if (rating !== undefined) {
-    updates.user_rating = rating;
+    updates.rating = rating;
   }
 
   const { error: updateError } = await supabase
@@ -1991,12 +1993,19 @@ async function addToBucketList(userId: string, args: Record<string, unknown>): P
 async function markPlaceVisited(userId: string, args: Record<string, unknown>): Promise<ToolExecutionResult> {
   const supabase = await createClient();
 
+  const destination = String(args.destination ?? '').trim();
+  const visit = typeof args.visit_date === 'string' ? new Date(args.visit_date) : new Date();
+  if (!destination || Number.isNaN(visit.getTime())) return { success: false, message: 'Invalid place or date' };
+  const coords = await geocodeLocation(destination, null);
   const { data, error } = await supabase
     .from('visited_places')
     .insert({
       user_id: userId,
-      destination: args.destination as string,
-      visit_date: (args.visit_date as string) || new Date().toISOString(),
+      country: destination,
+      coordinates_x: coords.lng,
+      coordinates_y: coords.lat,
+      year: visit.getUTCFullYear(),
+      visited_at: visit.toISOString(),
       notes: (args.notes as string) || null,
     })
     .select()
@@ -2008,7 +2017,7 @@ async function markPlaceVisited(userId: string, args: Record<string, unknown>): 
 
   return {
     success: true,
-    message: `Marked ${data.destination} as visited`,
+    message: `Marked ${data.country} as visited`,
     data: { id: data.id },
   };
 }

@@ -42,6 +42,7 @@ const priorityColors = {
 };
 
 export function Business() {
+  const [today] = useState(() => Date.now());
   const { theme } = useAppStore();
   const { 
     projects, 
@@ -94,7 +95,7 @@ export function Business() {
 
   const getDaysUntilDeadline = (deadline: string | null) => {
     if (!deadline) return null;
-    const days = Math.ceil((new Date(deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    const days = Math.ceil((new Date(deadline).getTime() - today) / (1000 * 60 * 60 * 24));
     return days > 0 ? `Due in ${days} days` : days === 0 ? 'Due today' : `${Math.abs(days)} days overdue`;
   };
 

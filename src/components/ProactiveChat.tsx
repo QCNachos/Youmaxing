@@ -94,7 +94,7 @@ function getWelcomeMessage(aspectId: string, aspectName: string): ProactiveMessa
     content: welcomes[aspectId] || `Welcome to **${aspectName}**! How can I help you today?`,
     timestamp: new Date(),
     isFromUser: false,
-    aspectId: aspectId as any,
+    aspectId: aspectId as ProactiveMessage['aspectId'],
   };
 }
 

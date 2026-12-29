@@ -29,7 +29,7 @@ export interface AspectRecommendation {
   reasoning: string;
   action?: {
     type: 'add_item' | 'suggest_goal' | 'schedule_event' | 'try_feature';
-    payload?: any;
+    payload?: unknown;
   };
 }
 

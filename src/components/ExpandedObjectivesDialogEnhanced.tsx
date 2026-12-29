@@ -197,9 +197,9 @@ export function ExpandedObjectivesDialogEnhanced({
         await addTask(taskForm);
       }
       closeForm();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error saving task:', err);
-      alert(`Error: ${err?.message || 'Failed to save task'}`);
+      alert(`Error: ${(err instanceof Error ? err.message : '') || 'Failed to save task'}`);
     }
   };
 
@@ -211,9 +211,9 @@ export function ExpandedObjectivesDialogEnhanced({
         await addWeeklyObjective(objectiveForm);
       }
       closeForm();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error saving weekly objective:', err);
-      alert(`Error: ${err?.message || 'Failed to save weekly objective'}`);
+      alert(`Error: ${(err instanceof Error ? err.message : '') || 'Failed to save weekly objective'}`);
     }
   };
 
@@ -225,9 +225,9 @@ export function ExpandedObjectivesDialogEnhanced({
         await addMonthlyObjective(objectiveForm);
       }
       closeForm();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error saving monthly objective:', err);
-      alert(`Error: ${err?.message || 'Failed to save monthly objective'}`);
+      alert(`Error: ${(err instanceof Error ? err.message : '') || 'Failed to save monthly objective'}`);
     }
   };
 
@@ -340,7 +340,7 @@ export function ExpandedObjectivesDialogEnhanced({
                     <div className="text-center py-12 text-muted-foreground">
                       <CheckCircle2 className="h-12 w-12 mx-auto mb-3 opacity-50" />
                       <p className="font-medium">No tasks for this day</p>
-                      <p className="text-sm mt-1">Click "Add Task" to create one</p>
+                      <p className="text-sm mt-1">Click &quot;Add Task&quot; to create one</p>
                     </div>
                   ) : (
                     <div className="space-y-2">

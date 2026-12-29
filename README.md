@@ -215,3 +215,33 @@ Contributions are welcome! Please read our contributing guidelines in the docs f
 🌟 Star this repo if you find it helpful!
 
 📚 [Read the Full Documentation](./docs/README.md) | 📅 [Calendar Guide](./docs/CALENDAR_COMPLETE_GUIDE.md)
+
+## Daybook
+
+Open Journal on the dashboard or bookmark /journal.html on your phone.
+Apply supabase/migrations/20261228220000_journals.sql before deploying.
+Signed-in sessions use one private journal per account. Save before switching devices
+and reload to see the latest version. A stale save is rejected. Export your draft
+before reloading after a conflict. The request size limit is 4 million characters.
+In demo mode the journal is stored unencrypted in the current browser profile.
+JSON exports include private notes. Keep exports safe.
+
+Choose Customize life areas, enter one label per line, apply and save.
+Type or dictate a check-in using short sentences such as “Work: finished the report.
+7,500 steps. Mood 8. Tomorrow: send the report.” Fill blank fields uses simple
+patterns and takes the first matching values, including the first duration in
+minutes as activity. Review before saving. Dictation depends on browser support,
+HTTPS or localhost and microphone permission. Speech may go to the browser's
+recognition provider. The app stores the text, never the recording.
+
+Run node --test tests/journal.test.mjs for mocked workflow tests.
+
+### Daybook V2 and V3
+
+Bookmark /journal.html for the account journal or /journal.html?device=1 for explicit browser-only use without sign-in. Browser data is unencrypted and scoped to that browser and origin. Use Export journal and Import missing days to transfer entries manually. Existing dates win.
+
+On-device AI uses the browser LanguageModel API when available. It may require a model download and language support varies. No remote AI endpoint is called. Browser speech recognition is separate and may process audio remotely. Local fill works without a model. Reviewed values and custom area labels are inserted as text only.
+
+In Daily habits set targets to zero to exclude them. The percentage is achieved goals divided by enabled targets plus habits. Missing data earns no credit. Saved days retain their target snapshots. The example targets are editable preferences.
+
+Run node tests/journal-browser.mjs with Chrome installed, plus the unit tests described above.

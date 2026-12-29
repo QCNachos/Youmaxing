@@ -49,7 +49,7 @@ export interface Insight {
   category: InsightCategory;
   platform: AnalysisPlatform;
   confidence: number; // 0-1, how confident we are in this insight
-  value: string | string[] | Record<string, any>;
+  value: string | string[] | Record<string, unknown>;
   evidence?: string; // Brief explanation of why we derived this
   extracted_at: string;
 }

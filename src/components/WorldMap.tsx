@@ -41,7 +41,7 @@ export function WorldMap({ visitedPlaces, color = '#06B6D4', onAddPlace }: World
           <div className="flex items-center gap-2 mb-3">
             <Globe className="h-4 w-4" style={{ color }} />
             <h3 className={cn("font-semibold text-sm", textPrimary)}>
-              Places I've Been
+              Places I&apos;ve Been
             </h3>
             <Badge 
               variant="secondary" 

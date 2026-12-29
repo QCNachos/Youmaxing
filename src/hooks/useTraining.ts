@@ -57,7 +57,7 @@ export function useTrainingLogs(options?: {
     fetchLogs();
   }, [fetchLogs]);
 
-  const createLog = async (logData: Partial<TrainingLog> & { exercises?: Partial<WorkoutExercise>[] }) => {
+  const createLog = async (logData: Partial<Omit<TrainingLog, 'exercises'>> & { exercises?: Partial<WorkoutExercise>[] }) => {
     try {
       const response = await fetch('/api/training/logs', {
         method: 'POST',
@@ -77,7 +77,7 @@ export function useTrainingLogs(options?: {
     }
   };
 
-  const updateLog = async (id: string, updates: Partial<TrainingLog>) => {
+  const updateLog = async (id: string, updates: Partial<Omit<TrainingLog, 'exercises'>> & { exercises?: Partial<WorkoutExercise>[] }) => {
     try {
       const response = await fetch('/api/training/logs', {
         method: 'PUT',

@@ -353,7 +353,7 @@ const mockTemplates: CalendarTemplate[] = [
   }
 ];
 
-const categoryIcons: Record<TemplateCategory, any> = {
+const categoryIcons: Record<TemplateCategory, typeof Zap> = {
   productivity: Zap,
   work: Briefcase,
   personal: Heart,

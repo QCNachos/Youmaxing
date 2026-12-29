@@ -47,7 +47,7 @@ const intensityColors = {
   high: '#EF4444',
 };
 
-const typeIcons: Record<TrainingType, React.ComponentType<any>> = {
+const typeIcons: Record<TrainingType, import('lucide-react').LucideIcon> = {
   strength: Dumbbell,
   cardio: Heart,
   flexibility: Zap,
@@ -177,8 +177,8 @@ export function Training() {
     { label: 'Calories', value: weeklyTotals.calories.toLocaleString(), trend: 'up' as const },
   ];
 
-  const handleSaveWorkout = async (data: any) => {
-    if (editingWorkout) {
+  const handleSaveWorkout = async (data: Parameters<React.ComponentProps<typeof LogWorkoutDialog>['onSave']>[0]) => {
+    if (editingWorkout?.id) {
       await updateLog(editingWorkout.id, data);
     } else {
       await createLog(data);
@@ -211,6 +211,7 @@ export function Training() {
       title: template.title,
       type: template.training_type,
       duration_minutes: template.duration_minutes,
+      duration_seconds: template.duration_minutes == null ? null : template.duration_minutes * 60,
       intensity: template.intensity,
       notes: template.description,
       body_parts: template.body_parts as BodyPart[],
@@ -233,7 +234,7 @@ export function Training() {
         order_index: i,
         created_at: '',
       })),
-    } as any);
+    });
     setIsAddingWorkout(true);
   };
 
@@ -409,7 +410,7 @@ export function Training() {
                                 {workout.exercises && workout.exercises.length > 0 && (
                                   <div className="mt-2">
                                     <div className="flex flex-wrap gap-1">
-                                      {workout.exercises.slice(0, 3).map((ex: any, i: number) => (
+                                      {workout.exercises.slice(0, 3).map((ex, i) => (
                                         <Badge key={i} variant="outline" className="text-xs">
                                           {ex.exercise_name}
                                           {ex.sets && ex.reps && ` ${ex.sets}x${ex.reps}`}

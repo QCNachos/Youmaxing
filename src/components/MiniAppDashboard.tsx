@@ -300,7 +300,7 @@ export function MiniAppDashboard() {
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Target className="h-4 w-4" style={{ color: currentAspectConfig?.color }} />
-            <span className={cn("text-sm", theme === 'light' ? "text-slate-500" : "text-white/60")}>Today's Focus</span>
+            <span className={cn("text-sm", theme === 'light' ? "text-slate-500" : "text-white/60")}>Today&apos;s Focus</span>
           </div>
           <span
             className="text-sm font-medium"

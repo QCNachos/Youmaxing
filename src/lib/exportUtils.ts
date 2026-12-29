@@ -7,6 +7,8 @@ import { format } from 'date-fns';
 
 // Types for exportable data
 interface ExportableItem {
+  location?: string;
+  expiration_date?: string | null;
   name: string;
   quantity?: number;
   unit?: string;
@@ -220,8 +222,8 @@ export function generateInventoryPDFContent(data: InventoryExportData): string {
       <tr>
         <td>${item.name}</td>
         <td>${item.quantity || ''} ${item.unit || ''}</td>
-        <td>${(item as any).location || ''}</td>
-        <td>${(item as any).expiration_date ? format(new Date((item as any).expiration_date), 'MMM d, yyyy') : ''}</td>
+        <td>${item.location || ''}</td>
+        <td>${item.expiration_date ? format(new Date(item.expiration_date), 'MMM d, yyyy') : ''}</td>
       </tr>
     `)
     .join('');
@@ -296,7 +298,7 @@ export function generateGroceryShareText(items: ExportableItem[]): string {
 export function generateMealPlanShareText(days: MealPlanDay[]): string {
   return days
     .map(day => {
-      const meals = [];
+      const meals: string[] = [];
       if (day.breakfast) meals.push(`  Breakfast: ${day.breakfast}`);
       if (day.lunch) meals.push(`  Lunch: ${day.lunch}`);
       if (day.dinner) meals.push(`  Dinner: ${day.dinner}`);

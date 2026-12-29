@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { TrainingType, TrainingIntensity, BodyPart, WorkoutTemplate } from '@/types/database';
 
-const TRAINING_TYPES: { value: TrainingType; label: string; icon: React.ComponentType<any> }[] = [
+const TRAINING_TYPES: { value: TrainingType; label: string; icon: import('lucide-react').LucideIcon }[] = [
   { value: 'cardio', label: 'Cardio', icon: Heart },
   { value: 'strength', label: 'Strength', icon: Dumbbell },
   { value: 'flexibility', label: 'Flexibility', icon: Zap },
@@ -171,7 +171,7 @@ export function AIWorkoutGenerator({
           <div className="space-y-6 py-4">
             {/* Goal */}
             <div className="space-y-2">
-              <Label>What's your goal?</Label>
+              <Label>What&apos;s your goal?</Label>
               <Input
                 placeholder="e.g., Build muscle, Lose weight, Improve endurance"
                 value={formData.goal}
@@ -218,7 +218,7 @@ export function AIWorkoutGenerator({
                 <select
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
                   value={formData.fitness_level}
-                  onChange={(e) => setFormData({ ...formData, fitness_level: e.target.value as any })}
+                  onChange={(e) => setFormData({ ...formData, fitness_level: e.target.value as typeof formData.fitness_level })}
                 >
                   {FITNESS_LEVELS.map((level) => (
                     <option key={level.value} value={level.value}>
@@ -335,7 +335,7 @@ export function AIWorkoutGenerator({
                   <div className="mt-4 space-y-2">
                     <Label className="text-xs text-muted-foreground">Exercises</Label>
                     <div className="space-y-2">
-                      {generatedWorkout.exercises.map((exercise: any, index: number) => (
+                      {generatedWorkout.exercises.map((exercise, index) => (
                         <div
                           key={index}
                           className={cn(

@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
 
     // Log the lookup (if authenticated)
     if (userId && isSupabaseConfigured) {
-      const supabase = await createClient() as any;
+      const supabase = await createClient();
       await supabase.from('food_analysis_logs').insert({
         user_id: userId,
         input_type: 'barcode',

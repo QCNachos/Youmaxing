@@ -317,7 +317,7 @@ export function Music({ isConnected = false, onConnect }: MusicProps) {
                   "text-xs",
                   theme === 'light' ? "text-slate-500" : "text-white/60"
                 )}>
-                  Discover new music you'll love
+                  Discover new music you&apos;ll love
                 </p>
               </div>
             </CardContent>
@@ -485,7 +485,7 @@ export function Music({ isConnected = false, onConnect }: MusicProps) {
                     "text-sm mt-1",
                     theme === 'light' ? "text-slate-600" : "text-white/70"
                   )}>
-                    Based on your LEGENDARY tracks like "Mr. Brightside" and "Bohemian Rhapsody",
+                    Based on your LEGENDARY tracks like &quot;Mr. Brightside&quot; and &quot;Bohemian Rhapsody&quot;,
                     you might love classic rock anthems with strong vocals. More recommendations coming soon!
                   </p>
                 </div>

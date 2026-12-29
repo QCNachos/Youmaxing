@@ -55,11 +55,11 @@ export function StreamingSync({ userId, onSyncComplete }: StreamingSyncProps) {
     sync_frequency_days: 7,
   });
   
-  const [syncStatus, setSyncStatus] = useState<Record<StreamingService, {
+  const [syncStatus, setSyncStatus] = useState<Partial<Record<StreamingService, {
     last_sync?: string;
     items_synced?: number;
     syncing?: boolean;
-  }>>({} as any);
+  }>>>({});
   
   const [showPromptDialog, setShowPromptDialog] = useState(false);
   const [currentPrompt, setCurrentPrompt] = useState('');

@@ -131,7 +131,7 @@ export function CountrySelector({ value, onChange, className }: CountrySelectorP
     );
   }, [search]);
 
-  const FlagIcon = selectedCountry ? (flags as any)[selectedCountry.code] : null;
+  const FlagIcon = selectedCountry ? flags[selectedCountry.code as keyof typeof flags] : null;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -160,7 +160,7 @@ export function CountrySelector({ value, onChange, className }: CountrySelectorP
             <CommandEmpty>No country found.</CommandEmpty>
             <CommandGroup>
               {filteredCountries.map((country) => {
-                const Flag = (flags as any)[country.code];
+                const Flag = flags[country.code as keyof typeof flags];
                 return (
                   <CommandItem
                     key={country.code}

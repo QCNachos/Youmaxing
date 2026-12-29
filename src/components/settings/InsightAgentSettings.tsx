@@ -393,7 +393,7 @@ export function InsightAgentSettings({ userId }: InsightAgentSettingsProps) {
             ].map((level) => (
               <button
                 key={level.id}
-                onClick={() => setPrivacyLevel(level.id as any)}
+                onClick={() => setPrivacyLevel(level.id as typeof privacyLevel)}
                 className={cn(
                   "p-3 rounded-xl border-2 text-left transition-all",
                   privacyLevel === level.id

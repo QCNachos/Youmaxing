@@ -65,7 +65,7 @@ export async function getTeamsByLeague(leagueName: string): Promise<SportsDBTeam
     return [];
   }
   
-  return data.teams.map((team: any) => ({
+  return data.teams.map((team: Record<string, string>) => ({
     idTeam: team.idTeam,
     strTeam: team.strTeam,
     strTeamShort: team.strTeamShort,
@@ -98,7 +98,7 @@ export async function searchTeams(teamName: string): Promise<SportsDBTeam[]> {
     return [];
   }
   
-  return data.teams.map((team: any) => ({
+  return data.teams.map((team: Record<string, string>) => ({
     idTeam: team.idTeam,
     strTeam: team.strTeam,
     strTeamShort: team.strTeamShort,
@@ -203,7 +203,7 @@ export async function getNextEventsForTeam(teamId: string): Promise<SportsDBEven
     return [];
   }
   
-  return data.events.map((event: any) => ({
+  return data.events.map((event: Record<string, string>) => ({
     idEvent: event.idEvent,
     strEvent: event.strEvent,
     strEventAlternate: event.strEventAlternate,
@@ -243,7 +243,7 @@ export async function getLastEventsForTeam(teamId: string): Promise<SportsDBEven
     return [];
   }
   
-  return data.results.map((event: any) => ({
+  return data.results.map((event: Record<string, string>) => ({
     idEvent: event.idEvent,
     strEvent: event.strEvent,
     strEventAlternate: event.strEventAlternate,

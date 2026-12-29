@@ -100,7 +100,11 @@ export async function autoConvertCompletedTrips(userId: string) {
       throw error;
     }
 
-    const results = [];
+    type Trip = NonNullable<typeof completedTrips>[number];
+    const results: Array<
+      | { success: true; trip: Trip; place: Awaited<ReturnType<typeof convertCompletedTripToVisitedPlace>> }
+      | { success: false; trip: Trip; error: unknown }
+    > = [];
     for (const trip of completedTrips || []) {
       try {
         const place = await convertCompletedTripToVisitedPlace(trip.id);

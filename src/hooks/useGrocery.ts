@@ -544,7 +544,7 @@ export function useGrocery() {
   }, []);
 
   // Check if all items are checked (for auto-archive)
-  const allItemsChecked = groceryList?.items.length > 0 && 
+  const allItemsChecked = groceryList !== null && groceryList.items.length > 0 && 
     groceryList.items.every(item => item.checked);
 
   return {

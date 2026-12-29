@@ -303,9 +303,9 @@ export function CalendarSidebarEnhanced() {
         await addTask(taskForm);
       }
       closeDialog();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error saving task:', err);
-      const errorMsg = err?.message || 'Failed to save task. Make sure you ran the database migration!';
+      const errorMsg = (err instanceof Error ? err.message : '') || 'Failed to save task. Make sure you ran the database migration!';
       alert(`Error: ${errorMsg}\n\nIf you see "foreign key constraint", you need to run the migration file: 00013_fix_life_aspects.sql`);
     }
   };
@@ -318,9 +318,9 @@ export function CalendarSidebarEnhanced() {
         await addWeeklyObjective(objectiveForm);
       }
       closeDialog();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error saving weekly objective:', err);
-      const errorMsg = err?.message || 'Failed to save weekly objective';
+      const errorMsg = (err instanceof Error ? err.message : '') || 'Failed to save weekly objective';
       alert(`Error: ${errorMsg}\n\nIf you see "foreign key constraint" or "409", you need to run the migration file: 00013_fix_life_aspects.sql`);
     }
   };
@@ -333,9 +333,9 @@ export function CalendarSidebarEnhanced() {
         await addMonthlyObjective(objectiveForm);
       }
       closeDialog();
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error saving monthly objective:', err);
-      const errorMsg = err?.message || 'Failed to save monthly objective';
+      const errorMsg = (err instanceof Error ? err.message : '') || 'Failed to save monthly objective';
       alert(`Error: ${errorMsg}\n\nIf you see "foreign key constraint" or "409", you need to run the migration file: 00013_fix_life_aspects.sql`);
     }
   };
