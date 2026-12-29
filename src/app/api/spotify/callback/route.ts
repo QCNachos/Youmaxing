@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     
     const { error: updateError } = await supabase
-      .from('user_installed_apps' as any)
+      .from('user_installed_apps')
       .upsert({
         user_id: state,
         app_slug: 'music',
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
         },
         is_connected: true,
         installed_at: new Date().toISOString(),
-      } as any, {
+      }, {
         onConflict: 'user_id,app_slug',
       });
     

@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { MapPin, Plus, Star, Edit } from 'lucide-react';
 
 // Fix for default marker icons in React-Leaflet
-delete (L.Icon.Default.prototype as any)._getIconUrl;
+Reflect.deleteProperty(L.Icon.Default.prototype, '_getIconUrl');
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
@@ -32,8 +32,8 @@ interface VisitedPlace {
 
 interface InteractiveWorldMapProps {
   visitedPlaces: VisitedPlace[];
-  trips?: any[];
-  bucketList?: any[];
+  trips?: unknown[];
+  bucketList?: unknown[];
   color?: string;
   onAddPlace?: () => void;
   onEditPlace?: (place: VisitedPlace) => void;
@@ -87,7 +87,8 @@ export function InteractiveWorldMap({
   const cardBg = theme === 'light' ? 'bg-white/90 border-slate-200/50' : 'bg-slate-900/90 border-white/10';
 
   useEffect(() => {
-    setMounted(true);
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   if (!mounted) {

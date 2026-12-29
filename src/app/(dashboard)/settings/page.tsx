@@ -29,18 +29,11 @@ function SettingsContent() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
   
-  const [activeTab, setActiveTab] = useState(tabParam || 'profile');
-
-  // Update active tab when URL param changes
-  useEffect(() => {
-    if (tabParam) {
-      setActiveTab(tabParam);
-    }
-  }, [tabParam]);
-
+  const activeTab = tabParam || 'profile';
   const handleTabChange = (value: string) => {
-    console.log('Tab changed to:', value);
-    setActiveTab(value);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', value);
+    window.history.replaceState(null, '', url);
   };
 
   // Prevent any parent click handlers

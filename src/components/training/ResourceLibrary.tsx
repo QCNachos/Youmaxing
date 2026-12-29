@@ -28,7 +28,7 @@ import {
 import { useTrainingResources } from '@/hooks/useTraining';
 import type { TrainingResource, ResourceType, TrainingType, BodyPart } from '@/types/database';
 
-const RESOURCE_ICONS: Record<ResourceType, React.ComponentType<any>> = {
+const RESOURCE_ICONS: Record<ResourceType, import('lucide-react').LucideIcon> = {
   youtube: Youtube,
   instagram: Instagram,
   tiktok: Video,

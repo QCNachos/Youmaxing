@@ -62,7 +62,7 @@ const plans = [
 export function BillingSettings() {
   const [loading, setLoading] = useState(false);
   const [currentPlan, setCurrentPlan] = useState('free');
-  const [billingHistory, setBillingHistory] = useState<any[]>([]);
+  const [billingHistory, setBillingHistory] = useState<Array<{description: string; date: string; amount: string | number}>>([]);
 
   useEffect(() => {
     loadBillingInfo();

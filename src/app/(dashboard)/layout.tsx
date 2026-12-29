@@ -4,13 +4,13 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarSidebar } from '@/components/CalendarSidebar';
 import { AvatarWithRing } from '@/components/3d/AvatarWithRing';
-import { GlobalChat } from '@/components/GlobalChat';
+import dynamic from 'next/dynamic';
 import { MiniAppDashboard } from '@/components/MiniAppDashboard';
 import { ProactiveChat } from '@/components/ProactiveChat';
-import { SettingsMenu } from '@/components/SettingsMenu';
-import { EarnPanel } from '@/components/EarnPanel';
-import { PremiumPanel } from '@/components/PremiumPanel';
-import { AppStore } from '@/components/AppStore';
+const SettingsMenu = dynamic(() => import('@/components/SettingsMenu').then(m => m.SettingsMenu));
+const EarnPanel = dynamic(() => import('@/components/EarnPanel').then(m => m.EarnPanel));
+const PremiumPanel = dynamic(() => import('@/components/PremiumPanel').then(m => m.PremiumPanel));
+const AppStore = dynamic(() => import('@/components/AppStore').then(m => m.AppStore));
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ExpandedObjectivesDialogEnhanced } from '@/components/ExpandedObjectivesDialogEnhanced';
 import { Button } from '@/components/ui/button';
@@ -702,7 +702,11 @@ function ExpandedCalendarView() {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { currentAspect, setCurrentAspect, theme, viewMode, toggleViewMode } = useAppStore();
+  const currentAspect = useAppStore(s => s.currentAspect);
+  const setCurrentAspect = useAppStore(s => s.setCurrentAspect);
+  const theme = useAppStore(s => s.theme);
+  const viewMode = useAppStore(s => s.viewMode);
+  const toggleViewMode = useAppStore(s => s.toggleViewMode);
   const [calendarOpen, setCalendarOpen] = useState(true); // Calendar visible by default
   const [calendarExpanded, setCalendarExpanded] = useState(false); // Full-screen calendar dialog
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -718,7 +722,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Navigate to mini-app page
   const goToMiniApp = (aspectId: string) => {
-    setCurrentAspect(aspectId as any);
+    setCurrentAspect(aspectId as Parameters<typeof setCurrentAspect>[0]);
     router.push(`/${aspectId}`);
   };
 
@@ -1084,32 +1088,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )}
 
         {/* Settings Menu */}
-        <SettingsMenu 
+        {settingsOpen && <SettingsMenu 
           isOpen={settingsOpen} 
           onClose={() => setSettingsOpen(false)} 
-        />
+        />}
 
         {/* Earn Panel */}
-        <EarnPanel 
+        {earnOpen && <EarnPanel 
           isOpen={earnOpen} 
           onClose={() => setEarnOpen(false)} 
-        />
+        />}
 
         {/* Premium Panel */}
-        <PremiumPanel 
+        {premiumOpen && <PremiumPanel 
           isOpen={premiumOpen} 
           onClose={() => setPremiumOpen(false)} 
-        />
+        />}
 
         {/* Apps */}
-        <AppStore 
+        {appStoreOpen && <AppStore 
           open={appStoreOpen} 
           onOpenChange={setAppStoreOpen}
           onAppSelect={(slug) => {
             // Navigate to the app or handle it
             console.log('App selected:', slug);
           }}
-        />
+        />}
       </div>
       
       {/* Children (for potential sub-routes) */}

@@ -52,14 +52,18 @@ function LoginContent() {
       } else if (data.user) {
         // Check if user has completed onboarding
         const { data: preferences } = await supabase
-          .from('user_preferences' as any)
+          .from('user_preferences')
           .select('onboarding_completed')
-          .single() as any;
+          .single();
 
         if (preferences && !preferences.onboarding_completed) {
           router.push('/onboarding');
         } else {
-          router.push('/dashboard');
+          if (searchParams.get('next') === '/journal.html') {
+            window.location.assign('/journal.html');
+          } else {
+            router.push('/dashboard');
+          }
         }
       }
     } catch {

@@ -237,7 +237,6 @@ export function ObjectivesSystem() {
   const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(mockDailyTasks);
   const [selectedLevel, setSelectedLevel] = useState<'monthly' | 'weekly' | 'daily'>('monthly');
   const [isAddingObjective, setIsAddingObjective] = useState(false);
-  const [editingObjective, setEditingObjective] = useState<any>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
   const [newObjective, setNewObjective] = useState({
@@ -296,7 +295,7 @@ export function ObjectivesSystem() {
 
   const addObjective = () => {
     const baseObjective = {
-      id: `${newObjective.level}_${Date.now()}`,
+      id: `${newObjective.level}_${crypto.randomUUID()}`,
       title: newObjective.title,
       description: newObjective.description,
       aspect: newObjective.aspect,
@@ -780,7 +779,7 @@ export function ObjectivesSystem() {
         </div>
 
         {/* Level Navigation */}
-        <Tabs value={selectedLevel} onValueChange={(value: any) => setSelectedLevel(value)}>
+        <Tabs value={selectedLevel} onValueChange={value => setSelectedLevel(value as typeof selectedLevel)}>
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="monthly" className="flex items-center gap-2">
               <Target className="h-4 w-4" />
@@ -863,7 +862,7 @@ export function ObjectivesSystem() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Level</Label>
-                <Select value={newObjective.level} onValueChange={(value: any) => setNewObjective({ ...newObjective, level: value })}>
+                <Select value={newObjective.level} onValueChange={value => setNewObjective({ ...newObjective, level: value as typeof selectedLevel })}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

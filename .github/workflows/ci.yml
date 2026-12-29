@@ -22,6 +22,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Daybook workflow tests
+        run: node --test tests/journal.test.mjs
+
       - name: Typecheck
         run: npm run typecheck
 

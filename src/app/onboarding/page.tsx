@@ -90,16 +90,18 @@ export default function OnboardingPage() {
     return total;
   };
 
-  // Update points with animation
-  useEffect(() => {
-    const newPoints = calculatePoints();
-    if (newPoints > points) {
-      setLastPointsEarned(newPoints - points);
-      setShowPointsAnimation(true);
-      setTimeout(() => setShowPointsAnimation(false), 1500);
-    }
+  const newPoints = calculatePoints();
+  // Update the displayed delta only when the derived total changes.
+  if (points !== newPoints) {
     setPoints(newPoints);
-  }, [name, selectedPriorities, selectedGoals, connectedSocial]);
+    setLastPointsEarned(Math.max(0, newPoints - points));
+    setShowPointsAnimation(newPoints > points);
+  }
+  useEffect(() => {
+    if (!showPointsAnimation) return;
+    const timeout = setTimeout(() => setShowPointsAnimation(false), 1500);
+    return () => clearTimeout(timeout);
+  }, [points, showPointsAnimation]);
 
   const nextStep = () => {
     const nextIndex = currentStepIndex + 1;

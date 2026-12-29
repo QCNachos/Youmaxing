@@ -62,7 +62,7 @@ export function NotificationsSettings({ userId }: NotificationsSettingsProps) {
           aspectReminders: enabled,
           socialUpdates: enabled,
           achievementAlerts: enabled,
-          autoAddSportsGamesToCalendar: (data as any).auto_add_sports_games_to_calendar ?? false,
+          autoAddSportsGamesToCalendar: ('auto_add_sports_games_to_calendar' in data && data.auto_add_sports_games_to_calendar === true),
         });
       }
     } catch (error) {
@@ -179,7 +179,7 @@ export function NotificationsSettings({ userId }: NotificationsSettingsProps) {
             <div>
               <p className="font-medium">Daily Digest</p>
               <p className="text-sm text-muted-foreground">
-                Summary of your day's activities and goals
+                Summary of your day&apos;s activities and goals
               </p>
             </div>
             <Switch 
@@ -258,7 +258,7 @@ export function NotificationsSettings({ userId }: NotificationsSettingsProps) {
       <Card>
         <CardHeader>
           <CardTitle>Quiet Hours</CardTitle>
-          <CardDescription>Set times when you don't want to be disturbed</CardDescription>
+          <CardDescription>Set times when you don&apos;t want to be disturbed</CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground mb-4">

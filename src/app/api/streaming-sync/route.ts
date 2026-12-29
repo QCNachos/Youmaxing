@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    const supabase = await createClient() as any; // Use any to bypass type checking for ungenerated tables
+    const supabase = await createClient();
     
     // Combine all items from the sync
     const allItems: StreamingItem[] = [
@@ -145,7 +145,7 @@ export async function GET(request: NextRequest) {
     );
   }
   
-  const supabase = await createClient() as any;
+  const supabase = await createClient();
   
   // Get last sync for each service
   const { data: syncs, error } = await supabase
@@ -163,7 +163,7 @@ export async function GET(request: NextRequest) {
   }
   
   // Group by service, get latest
-  const latestByService = (syncs || []).reduce((acc: any, sync: any) => {
+  const latestByService = (syncs || []).reduce<Record<string, NonNullable<typeof syncs>[number]>>((acc, sync) => {
     if (!acc[sync.service]) {
       acc[sync.service] = sync;
     }

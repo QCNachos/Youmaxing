@@ -24,14 +24,14 @@ export async function POST(request: NextRequest) {
     
     // If not logged in, just record the attempt
     if (!logged_in) {
-      await (supabase.from('insight_analyses' as any).insert({
+      await (supabase.from('insight_analyses').insert({
         user_id,
         platform,
         analyzed_at: timestamp || new Date().toISOString(),
         logged_in: false,
         insights_count: 0,
         error: error || 'User not logged in',
-      } as any) as any);
+      }));
       
       return NextResponse.json({
         success: true,
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     
     // Store each insight
     const insightPromises = (insights || []).map(async (insight: Insight) => {
-      return (supabase.from('user_insights' as any).insert({
+      return (supabase.from('user_insights').insert({
         user_id,
         platform,
         category: insight.category,
@@ -52,19 +52,19 @@ export async function POST(request: NextRequest) {
           : insight.value,
         evidence: insight.evidence,
         extracted_at: insight.extracted_at || timestamp || new Date().toISOString(),
-      } as any) as any);
+      }));
     });
     
     await Promise.all(insightPromises);
     
     // Record the analysis
-    await (supabase.from('insight_analyses' as any).insert({
+    await (supabase.from('insight_analyses').insert({
       user_id,
       platform,
       analyzed_at: timestamp || new Date().toISOString(),
       logged_in: true,
       insights_count: insights?.length || 0,
-    } as any) as any);
+    }));
     
     // Trigger profile rebuild (async, don't wait)
     rebuildUserProfile(user_id, supabase).catch(console.error);
@@ -88,19 +88,19 @@ export async function POST(request: NextRequest) {
 /**
  * Rebuild the user's aggregated insight profile
  */
-async function rebuildUserProfile(userId: string, supabase: any) {
+async function rebuildUserProfile(userId: string, supabase: Awaited<ReturnType<typeof createClient>>) {
   // Get all recent insights for this user
   const { data: insights } = await (supabase
-    .from('user_insights' as any)
+    .from('user_insights')
     .select('*')
     .eq('user_id', userId)
     .order('extracted_at', { ascending: false })
-    .limit(500) as any);
+    .limit(500));
   
   if (!insights || insights.length === 0) return;
   
   // Aggregate insights by category
-  const aggregated: Record<string, any[]> = {};
+  const aggregated: Record<string, Signal[]> = {};
   
   for (const insight of insights) {
     if (!aggregated[insight.category]) {
@@ -140,19 +140,26 @@ async function rebuildUserProfile(userId: string, supabase: any) {
     
     // Meta
     last_analysis: new Date().toISOString(),
-    platforms_analyzed: [...new Set(insights.map((i: any) => i.platform))],
+    platforms_analyzed: [...new Set(insights.map(i => i.platform))],
     total_insights: insights.length,
   };
   
   // Upsert the profile
   await (supabase
-    .from('user_insight_profiles' as any)
-    .upsert(profile as any, { onConflict: 'user_id' }) as any);
+    .from('user_insight_profiles')
+    .upsert(profile, { onConflict: 'user_id' }));
 }
+
+type Signal = {
+  confidence: number;
+  platform: string;
+  value: string[] | { text?: string; preferred_genres?: string[]; music_genres?: string[];
+    binge_watcher?: boolean; industry_interests?: string[]; skill_focus?: string[] };
+};
 
 // Helper functions to extract and merge insights
 
-function extractInterests(insights: any[]) {
+function extractInterests(insights: Signal[]) {
   const interestMap: Record<string, { strength: number; sources: string[] }> = {};
   
   for (const insight of insights) {
@@ -179,7 +186,7 @@ function extractInterests(insights: any[]) {
     .slice(0, 20);
 }
 
-function extractEntertainment(insights: any[]) {
+function extractEntertainment(insights: Signal[]) {
   const result = {
     preferred_genres: [] as string[],
     preferred_formats: [] as string[],
@@ -191,6 +198,7 @@ function extractEntertainment(insights: any[]) {
   
   for (const insight of insights) {
     const val = insight.value;
+    if (Array.isArray(val)) continue;
     if (val?.preferred_genres) {
       result.preferred_genres.push(...val.preferred_genres);
     }
@@ -209,7 +217,7 @@ function extractEntertainment(insights: any[]) {
   return result;
 }
 
-function extractSocial(insights: any[]) {
+function extractSocial(insights: Signal[]) {
   return {
     social_activity_level: 'medium' as const,
     preferred_group_size: 'small' as const,
@@ -219,7 +227,7 @@ function extractSocial(insights: any[]) {
   };
 }
 
-function extractWork(insights: any[]) {
+function extractWork(insights: Signal[]) {
   const result = {
     work_schedule: 'standard' as const,
     productivity_peak: 'morning' as const,
@@ -230,6 +238,7 @@ function extractWork(insights: any[]) {
   
   for (const insight of insights) {
     const val = insight.value;
+    if (Array.isArray(val)) continue;
     if (val?.industry_interests) {
       result.industry_interests.push(...val.industry_interests);
     }
@@ -244,7 +253,7 @@ function extractWork(insights: any[]) {
   return result;
 }
 
-function extractHealth(insights: any[]) {
+function extractHealth(insights: Signal[]) {
   return {
     activity_level: 'moderate' as const,
     workout_preferences: [] as string[],
@@ -253,7 +262,7 @@ function extractHealth(insights: any[]) {
   };
 }
 
-function extractFinancial(insights: any[]) {
+function extractFinancial(insights: Signal[]) {
   return {
     spending_style: 'balanced' as const,
     investment_interest: false,
@@ -261,7 +270,7 @@ function extractFinancial(insights: any[]) {
   };
 }
 
-function extractTravel(insights: any[]) {
+function extractTravel(insights: Signal[]) {
   return {
     travel_style: 'cultural' as const,
     preferred_destinations: [] as string[],

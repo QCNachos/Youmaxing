@@ -23,9 +23,9 @@ export async function GET(request: Request) {
 
     // Check if user has completed onboarding
     const { data: preferences } = await supabase
-      .from('user_preferences' as any)
+      .from('user_preferences')
       .select('onboarding_completed')
-      .single() as any;
+      .single();
 
     // Redirect to onboarding if not completed
     if (preferences && !preferences.onboarding_completed) {

@@ -26,7 +26,7 @@ import {
 import type { TrainingLog, TrainingType, TrainingIntensity, BodyPart, WorkoutExercise } from '@/types/database';
 import { format } from 'date-fns';
 
-const TRAINING_TYPES: { value: TrainingType; label: string; icon: React.ComponentType<any>; color: string }[] = [
+const TRAINING_TYPES: { value: TrainingType; label: string; icon: import('lucide-react').LucideIcon; color: string }[] = [
   { value: 'cardio', label: 'Cardio', icon: Heart, color: '#EF4444' },
   { value: 'strength', label: 'Strength', icon: Dumbbell, color: '#8B5CF6' },
   { value: 'flexibility', label: 'Flexibility', icon: Zap, color: '#10B981' },

@@ -7,7 +7,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-type FoodTable<Row extends { user_id: string }, RequiredKeys extends keyof Row> = {
+type AppTable<Row extends { user_id: string }, RequiredKeys extends keyof Row> = {
   Row: { [K in keyof Row]: Row[K] }
   Insert: Pick<Row, RequiredKeys> & Partial<Omit<Row, RequiredKeys>>
   Update: Partial<Row>
@@ -29,11 +29,31 @@ export type Database = {
   }
   public: {
     Tables: {
-      grocery_lists: FoodTable<import('../hooks/useGrocery').GroceryList, 'user_id' | 'name'>
-      grocery_list_archive: FoodTable<GroceryArchive, 'user_id' | 'name' | 'items' | 'original_list_id'>
-      weekly_meal_plans: FoodTable<import('../hooks/useMealPlan').WeeklyMealPlan, 'user_id' | 'week_start' | 'meals'>
-      pantry_items: FoodTable<import('../hooks/useInventory').InventoryItem, 'user_id' | 'name'>
-      recipes: FoodTable<import('../hooks/useRecipes').Recipe, 'user_id' | 'name'>
+      grocery_lists: AppTable<import('../hooks/useGrocery').GroceryList, 'user_id' | 'name'>
+      grocery_list_archive: AppTable<GroceryArchive, 'user_id' | 'name' | 'items' | 'original_list_id'>
+      weekly_meal_plans: AppTable<import('../hooks/useMealPlan').WeeklyMealPlan, 'user_id' | 'week_start' | 'meals'>
+      pantry_items: AppTable<import('../hooks/useInventory').InventoryItem, 'user_id' | 'name'>
+      recipes: AppTable<import('../hooks/useRecipes').Recipe, 'user_id' | 'name'>
+      food_analysis_logs: AppTable<{
+        user_id: string; input_type: string; input_data: string | null; image_url: string | null
+        ai_response: unknown; confidence: number; processing_time_ms: number
+      }, 'user_id' | 'input_type' | 'ai_response'>
+      streaming_syncs: AppTable<{
+        user_id: string; service: string; synced_at: string; items_synced: number; method: string
+      }, 'user_id' | 'service'>
+      insight_analyses: AppTable<{
+        user_id: string; platform: string; analyzed_at: string; logged_in: boolean; insights_count: number; error: string
+      }, 'user_id' | 'platform'>
+      user_insights: AppTable<{
+        user_id: string; platform: string; category: string; confidence: number
+        value: string[] | { text?: string; preferred_genres?: string[]; music_genres?: string[]; binge_watcher?: boolean; industry_interests?: string[]; skill_focus?: string[] }
+        evidence: string; extracted_at: string
+      }, 'user_id' | 'platform' | 'category' | 'value'>
+      user_insight_profiles: AppTable<{
+        user_id: string; interests: unknown; entertainment: unknown; social: unknown; work: unknown;
+        health: unknown; financial: unknown; travel: unknown; last_analysis: string;
+        platforms_analyzed: string[]; total_insights: number
+      }, 'user_id'>
       journals: {
         Row: { user_id: string; revision: number; book: Json }
         Insert: { user_id: string; revision?: number; book: Json }
@@ -1560,6 +1580,8 @@ export type Database = {
       }
       watchlist: {
         Row: {
+          streaming_providers: Json | null
+          poster_url: string | null
           created_at: string | null
           id: string
           notes: string | null
@@ -1570,6 +1592,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          streaming_providers?: Json | null
+          poster_url?: string | null
           created_at?: string | null
           id?: string
           notes?: string | null
@@ -1580,6 +1604,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          streaming_providers?: Json | null
+          poster_url?: string | null
           created_at?: string | null
           id?: string
           notes?: string | null

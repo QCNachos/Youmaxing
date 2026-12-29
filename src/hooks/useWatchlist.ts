@@ -34,7 +34,7 @@ function toItem(row: import('@/types/database').Database['public']['Tables']['wa
     status: row.status === 'watching' || row.status === 'watched' ? row.status : 'want_to_watch',
     user_rating: row.rating,
     tmdb_id: null,
-    poster_path: null,
+    poster_path: row.poster_url,
     created_at: row.created_at ?? '',
   };
 }
@@ -138,6 +138,7 @@ export function useWatchlist() {
           user_id: user.id,
           title: item.title,
           type: item.media_type || 'movie',
+          poster_url: item.poster_path ?? null,
           status: item.status || 'want_to_watch',
         })
         .select()

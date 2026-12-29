@@ -48,7 +48,7 @@ type CalendarInsight = {
   actionable: boolean;
   related_aspects: AspectType[];
   suggested_actions: string[];
-  data: any;
+  data: Record<string, unknown>;
 };
 
 type ProductivityMetrics = {

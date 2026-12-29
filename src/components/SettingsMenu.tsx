@@ -111,7 +111,7 @@ export function SettingsMenu({ isOpen, onClose }: SettingsMenuProps) {
     onClose();
     
     // Use window.location for hard navigation
-    window.location.href = `/settings?tab=${tab}`;
+    window.location.assign('/settings?tab=' + encodeURIComponent(tab));
   };
 
   if (!isOpen) return null;

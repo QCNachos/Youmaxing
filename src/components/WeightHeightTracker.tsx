@@ -51,32 +51,6 @@ export function WeightHeightTracker({ userId = '1', compact = false }: WeightHei
     notes: '',
   });
 
-  // Load entries (mock data for now)
-  useEffect(() => {
-    // TODO: Load from database
-    const mockEntries: WeightHeightEntry[] = [
-      {
-        id: '1',
-        user_id: userId,
-        weight_kg: 75.5,
-        height_cm: 180,
-        recorded_date: new Date().toISOString(),
-        notes: null,
-        created_at: new Date().toISOString(),
-      },
-      {
-        id: '2',
-        user_id: userId,
-        weight_kg: 75.0,
-        height_cm: 180,
-        recorded_date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-        notes: null,
-        created_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-      },
-    ];
-    setEntries(mockEntries.sort((a, b) => new Date(b.recorded_date).getTime() - new Date(a.recorded_date).getTime()));
-  }, [userId]);
-
   const currentWeight = entries[0]?.weight_kg || null;
   const currentHeight = entries[0]?.height_cm || null;
 
