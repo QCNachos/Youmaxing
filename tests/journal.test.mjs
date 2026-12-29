@@ -6,7 +6,7 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/journal.html', import.meta.url),'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 
-async function open(storage = new Map(), hosted=false) {
+async function open(storage = new Map(), hosted=false, model) {
   const elements = {};
   class Element {
     value = '';
@@ -15,6 +15,7 @@ async function open(storage = new Map(), hosted=false) {
     set id(name) { elements[name]=this }
     append(node) { this.children.push(node) }
     replaceChildren() { this.children=[] }
+    setAttribute() {}
     reportValidity() { return true }
     querySelectorAll() { return this.children.flatMap(node=>node.children) }
   }
@@ -24,7 +25,7 @@ async function open(storage = new Map(), hosted=false) {
     location:{protocol:hosted?'https:':'file:'},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     fetch:async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})},
-    window:{SpeechRecognition:class {
+    window:{LanguageModel:model,SpeechRecognition:class {
       start(){
         this.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:'500 ml water'}}]});
         this.onend();
@@ -66,4 +67,44 @@ test('mock recognition and remote conflict preserve draft',async()=>{
   assert.equal(await ui.save.onclick(),false);
   assert.match(ui.status.textContent,/Changed elsewhere/);
   assert.equal(ui.note.value,'500 ml water');
+});
+
+test('goal score, habits and target snapshots persist by date',async()=>{
+  const storage=new Map(),ui=await open(storage);
+  ui.steps.value='8100';
+  ui.custom.value='Read';
+  ui.setGoals.onclick();
+  assert.equal(ui.score.textContent,'20%');
+  ui.habits.children[0].onclick();
+  assert.equal(ui.score.textContent,'40%');
+  assert.ok(await ui.save.onclick());
+  await ui.next.onclick();
+  assert.equal(ui.score.textContent,'0%');
+  ui.goalsteps.value='9000';
+  ui.setGoals.onclick();
+  await ui.save.onclick();
+  await ui.prev.onclick();
+  assert.equal(ui.score.textContent,'40%');
+  assert.equal(Number(ui.goalsteps.value),8000);
+});
+
+test('local AI previews validated suggestions and preserves manual corrections',async()=>{
+  let closed=false;
+  const ui=await open(new Map(),false,{
+    availability:async()=>'available',
+    create:async()=>({
+      prompt:async()=>JSON.stringify({water:2.25,energy:12,mood:5,projects:[{index:0,text:'Draft completed'}]}),
+      destroy:()=>{closed=true}
+    })
+  });
+  ui.note.value='I finished the draft at work';
+  ui.mood.value='7';
+  await ui.ai.onclick();
+  assert.equal(ui.water.value,'');
+  ui.suggestions.children.at(-1).onclick();
+  assert.equal(ui.water.value,'2.25');
+  assert.equal(ui.energy.value,'');
+  assert.equal(ui.mood.value,'7');
+  assert.equal(ui.areas.querySelectorAll()[0].value,'Draft completed');
+  assert.ok(closed);
 });

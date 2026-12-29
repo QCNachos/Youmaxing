@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -232,8 +232,8 @@ const mockDailyTasks: DailyTask[] = [
 ];
 
 export function ObjectivesSystem() {
-  const [monthlyObjectives, setMonthlyObjectives] = useState<MonthlyObjective[]>(mockMonthlyObjectives);
-  const [weeklyObjectives, setWeeklyObjectives] = useState<WeeklyObjective[]>(mockWeeklyObjectives);
+  const [monthlyRows, setMonthlyObjectives] = useState<MonthlyObjective[]>(mockMonthlyObjectives);
+  const [weeklyRows, setWeeklyObjectives] = useState<WeeklyObjective[]>(mockWeeklyObjectives);
   const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(mockDailyTasks);
   const [selectedLevel, setSelectedLevel] = useState<'monthly' | 'weekly' | 'daily'>('monthly');
   const [isAddingObjective, setIsAddingObjective] = useState(false);
@@ -253,9 +253,9 @@ export function ObjectivesSystem() {
   });
 
   // Calculate progress and update hierarchical completion
-  useEffect(() => {
+  const weeklyObjectives = useMemo(() => {
     // Update weekly objectives based on daily tasks
-    const updatedWeeklyObjectives = weeklyObjectives.map(weekly => {
+    return weeklyRows.map(weekly => {
       const relatedTasks = dailyTasks.filter(task => task.weekly_objective_id === weekly.id);
       const completedTasks = relatedTasks.filter(task => task.status === 'completed').length;
       const totalTasks = relatedTasks.length;
@@ -266,11 +266,12 @@ export function ObjectivesSystem() {
       }
       return weekly;
     });
-    setWeeklyObjectives(updatedWeeklyObjectives);
+  }, [weeklyRows, dailyTasks]);
 
     // Update monthly objectives based on weekly objectives
-    const updatedMonthlyObjectives = monthlyObjectives.map(monthly => {
-      const relatedWeeklies = updatedWeeklyObjectives.filter(weekly => weekly.monthly_objective_id === monthly.id);
+  const monthlyObjectives = useMemo(() => {
+    return monthlyRows.map(monthly => {
+      const relatedWeeklies = weeklyObjectives.filter(weekly => weekly.monthly_objective_id === monthly.id);
       const completedWeeklies = relatedWeeklies.filter(weekly => weekly.status === 'completed').length;
       const totalWeeklies = relatedWeeklies.length;
 
@@ -280,8 +281,7 @@ export function ObjectivesSystem() {
       }
       return monthly;
     });
-    setMonthlyObjectives(updatedMonthlyObjectives);
-  }, [dailyTasks, weeklyObjectives]);
+  }, [monthlyRows, weeklyObjectives]);
 
   const toggleExpanded = (id: string) => {
     const newExpanded = new Set(expandedItems);

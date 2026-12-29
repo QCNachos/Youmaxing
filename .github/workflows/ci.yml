@@ -25,6 +25,9 @@ jobs:
       - name: Daybook workflow tests
         run: node --test tests/journal.test.mjs
 
+      - name: Check phone and desktop layouts in Chrome
+        run: node tests/journal-browser.mjs
+
       - name: Typecheck
         run: npm run typecheck
 
