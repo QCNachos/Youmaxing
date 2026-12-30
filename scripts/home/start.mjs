@@ -73,15 +73,30 @@ if(phone.reason){
   }
   console.warn('Continuing on your Mac at '+site+'/login. After connecting Tailscale, stop with Ctrl+C and restart with --phone.');
 }
-run(process.execPath,['scripts/home/database.mjs',...(process.argv.includes('--upgrade')?['--upgrade']:[])],{...process.env,YOUMAXING_SITE:site});
-const config=readFileSync(join(homedir(),'.youmaxing-home','app.json'),'utf8');
+const upgrade=process.argv.includes('--upgrade');
+const database=()=>run(process.execPath,['scripts/home/database.mjs',...(upgrade?['--upgrade']:[])],{...process.env,YOUMAXING_SITE:site});
+const configFile=join(homedir(),'.youmaxing-home','app.json');
+if(!upgrade)database();
+if(!existsSync(configFile))stop('No original app configuration. Upgrade stopped.');
+const config=readFileSync(configFile,'utf8');
+if(upgrade&&JSON.parse(config).NEXT_PUBLIC_SUPABASE_URL!==site)stop('Use the original Mac/phone mode and hostname for this upgrade.');
 const env={...process.env,...JSON.parse(config),NEXT_TELEMETRY_DISABLED:'1'};
 const stamp='.next/youmaxing-home';
 const checksum=createHash('sha256').update(config).update(execFileSync('git',['rev-parse','HEAD'])).update(process.versions.node).digest('hex');
-if(!existsSync(stamp)||!existsSync('node_modules/.bin/next')||readFileSync(stamp,'utf8')!==checksum){
+if(upgrade||!existsSync(stamp)||!existsSync('node_modules/.bin/next')||readFileSync(stamp,'utf8')!==checksum){
   run('npm',['ci'],env);
+  if(upgrade){
+    run(process.execPath,['--test','tests/journal.test.mjs','tests/home-phone.test.mjs','tests/home-backup.test.mjs'],env);
+    run('npm',['run','typecheck'],env);
+    run('npm',['run','lint'],env);
+  }
   run('npm',['run','build'],env);
   writeFileSync(stamp,checksum);
+}
+if(upgrade){
+  console.log('App checks passed. Checking the original database and creating a backup.');
+  database();
+  if(readFileSync(configFile,'utf8')!==config)stop('Configuration changed. Restart to rebuild for the current configuration.');
 }
 if(phone.command){
   try{

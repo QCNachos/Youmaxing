@@ -1,3 +1,4 @@
+import { checkedPatch } from './upgrade.mjs';
 import { protectExisting } from './backup.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -118,7 +119,8 @@ if(marker==='f'){
 } else {
   // Existing private installations skip the original bootstrap. Only apply the additive patch.
   const patch=fs.readFileSync(path.join(root,'supabase','migrations','20261230_training_session.sql'),'utf8');
-  sql("begin;\n"+patch+"\nnotify pgrst, 'reload schema';\ncommit;");
+  sql(checkedPatch(patch));
+  console.log('Account IDs, journal entries and training records verified unchanged.');
 }
 compose('up','-d','realtime');
 const anon=settings.ANON_KEY;
