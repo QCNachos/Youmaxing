@@ -41,6 +41,7 @@ try{
   const first=await session();
   assert.equal((await fetch(origin+'/dashboard',{headers:first,redirect:'manual'})).status,200);
   const entry=await (await fetch(endpoint,{headers:first})).json();
+  assert.deepEqual(entry.book,{sample:'test'},'Existing journal must survive the upgrade');
   const payload={...entry,book:{'2026-01-02':{note:'Synthetic check'}}};
   const put=()=>fetch(endpoint,{method:'PUT',headers:{...first,'content-type':'application/json'},body:JSON.stringify(payload)});
   assert.equal((await put()).status,200);

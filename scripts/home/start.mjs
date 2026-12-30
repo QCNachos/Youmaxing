@@ -73,7 +73,7 @@ if(phone.reason){
   }
   console.warn('Continuing on your Mac at '+site+'/login. After connecting Tailscale, stop with Ctrl+C and restart with --phone.');
 }
-run(process.execPath,['scripts/home/database.mjs'],{...process.env,YOUMAXING_SITE:site});
+run(process.execPath,['scripts/home/database.mjs',...(process.argv.includes('--upgrade')?['--upgrade']:[])],{...process.env,YOUMAXING_SITE:site});
 const config=readFileSync(join(homedir(),'.youmaxing-home','app.json'),'utf8');
 const env={...process.env,...JSON.parse(config),NEXT_TELEMETRY_DISABLED:'1'};
 const stamp='.next/youmaxing-home';

@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20.20.2'
-      - run: node --test tests/home-phone.test.mjs
+      - run: node --test tests/home-phone.test.mjs tests/home-backup.test.mjs
       - name: Run the launcher twice with Node 20 and retain system Node
         run: |
           set -eo pipefail
@@ -32,6 +32,8 @@ jobs:
           node-version: 22
       - name: Start a clean isolated database and test account sessions
         run: node scripts/home/database.mjs --test
+      - name: Back up and restart the populated database before checking the same login
+        run: node scripts/home/database.mjs --upgrade
       - name: Verify login through Next and synchronize two sessions
         run: |
           npm ci

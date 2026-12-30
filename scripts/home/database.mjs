@@ -1,3 +1,4 @@
+import { protectExisting } from './backup.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,6 +35,7 @@ if (process.argv.includes('--stop')) {
 }
 const context=run('docker',['context','inspect','--format','{{.Endpoints.docker.Host}}'],{cwd:home}).trim();
 if(!context.startsWith('unix://') || process.env.DOCKER_HOST) throw Error('Select a local Docker context and unset DOCKER_HOST first');
+const existing=protectExisting({home,run,sql,required:process.argv.includes('--upgrade')});
 if(!fs.existsSync(base)){
   const stage=fs.mkdtempSync(path.join(home,'setup-'));
   run('curl',['-fsSL','--retry','3','https://codeload.github.com/supabase/supabase/tar.gz/'+revision,'-o','source.tgz'],{cwd:stage});
@@ -77,6 +79,7 @@ const manifest={services,volumes:{'home-data':{},'db-config':{}},networks:{defau
 fs.writeFileSync(path.join(base,'home.json'),JSON.stringify(manifest,null,2).replaceAll('$','$$$$'),{mode:0o600});
 compose('up','-d','--wait','--wait-timeout','240','db','auth','rest','api-gw');
 const marker=sql("select to_regclass('youmaxing_private.bootstrap') is not null;");
+if(existing && marker!=='t')throw Error('Original database unavailable after startup. Upgrade stopped.');
 if(marker==='f'){
   const folder=path.join(root,'supabase','migrations');
   const files=fs.readdirSync(folder).filter(x=>x.endsWith('.sql')).sort();
@@ -126,6 +129,7 @@ async function request(endpoint,body,token=anon,method='POST'){
   return text?JSON.parse(text):null;
 }
 const count=sql('select count(*) from auth.users;');
+if(count==='0' && existing && fs.existsSync(path.join(home,'app.json')))throw Error('Existing login missing. Stopping.');
 if(count==='0'){
   const email=test?'owner@example.invalid':await (async()=>{
     if(!process.stdin.isTTY||!process.stdout.isTTY)throw Error('Run in an interactive terminal');
