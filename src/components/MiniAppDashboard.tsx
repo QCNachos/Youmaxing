@@ -228,7 +228,7 @@ export function MiniAppDashboard() {
   }
 
   return (
-    <div className="h-full overflow-y-auto scrollbar-thin p-5 space-y-5">
+    <div className="h-full overflow-y-auto scrollbar-thin p-3 sm:p-5 space-y-5">
       {/* Header with Streak & Progress */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -258,20 +258,20 @@ export function MiniAppDashboard() {
       </div>
 
       {/* Quick Actions - Main Value Buttons */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2">
         {data.quickActions.map((action, i) => {
           const Icon = action.icon;
           return (
             <button
               key={i}
               className={cn(
-                "p-4 rounded-2xl border transition-all group text-left",
+                "min-w-0 p-2 sm:p-4 rounded-2xl border transition-all group text-left break-words",
                 theme === 'light'
                   ? "bg-white/80 hover:bg-white border-slate-200 hover:border-violet-200 shadow-sm hover:shadow-md"
                   : "bg-white/5 hover:bg-white/10 border-white/5 hover:border-white/15"
               )}
             >
-              <div className="flex items-start justify-between mb-3">
+              <div className="flex flex-wrap items-start justify-between mb-3">
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
                   style={{ backgroundColor: `${action.color}20` }}

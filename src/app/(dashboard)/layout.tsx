@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useRouter, useParams } from 'next/navigation';
 import { CalendarSidebar } from '@/components/CalendarSidebar';
 import { AvatarWithRing } from '@/components/3d/AvatarWithRing';
 import dynamic from 'next/dynamic';
@@ -51,7 +51,7 @@ import {
   Expand,
   MessageCircle,
   LayoutGrid,
-  Store,
+  Store, BookOpen,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
@@ -700,6 +700,17 @@ function ExpandedCalendarView() {
   );
 }
 
+const narrow = () => window.matchMedia('(max-width: 1023px)').matches;
+function subscribeWidth(refresh: () => void) {
+  const query = window.matchMedia('(max-width: 1023px)');
+  query.addEventListener('change', refresh);
+  return () => query.removeEventListener('change', refresh);
+}
+const mobileTabs = [
+  ['Home', LayoutGrid], ['Calendar', Calendar], ['Journal', BookOpen],
+  ['Chat', MessageCircle], ['More', Settings],
+] as const;
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const currentAspect = useAppStore(s => s.currentAspect);
@@ -720,6 +731,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     ? aspects.filter(a => a.id !== 'settings')
     : getFilteredAspects();
 
+  const mobile = useSyncExternalStore(subscribeWidth, narrow, () => false);
+  const [pane, setPane] = useState<string>('Home');
+  const params = useParams();
+  if (params.aspect) return <main className="h-dvh overflow-hidden bg-background">{children}</main>;
+
   // Navigate to mini-app page
   const goToMiniApp = (aspectId: string) => {
     setCurrentAspect(aspectId as Parameters<typeof setCurrentAspect>[0]);
@@ -727,11 +743,46 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-background relative">
+    <div className="h-dvh w-full overflow-hidden bg-background relative">
       {/* Theme-aware animated background */}
       <ThemedBackground theme={theme} />
 
       <div className="relative h-full w-full flex">
+        {mobile ? (
+          <div className="flex flex-col w-full min-w-0 pt-[env(safe-area-inset-top)]">
+            <header className="flex justify-between items-center px-4 py-2 border-b border-border">
+              <h1 className="font-bold text-lg tracking-tight">{pane === 'Home' ? 'Youmaxing' : pane}</h1>
+              <ThemeToggle />
+            </header>
+            <main className="min-h-0 flex-1 flex flex-col">
+              {pane === 'Home' && <>
+                <AvatarWithRing compact />
+                <div className="flex-1 min-h-0 bg-card/60 border-t border-border rounded-t-3xl"><MiniAppDashboard /></div>
+              </>}
+              <div hidden={pane !== 'Calendar'} className="h-full overflow-y-auto">
+                <div className="h-full min-h-[620px] mx-auto max-w-lg bg-card/80"><CalendarSidebar /></div>
+              </div>
+              <div hidden={pane !== 'Chat'} className="h-full"><ProactiveChat mode="global" /></div>
+              {pane === 'More' && <div className="overflow-auto grid grid-cols-2 gap-3 p-4 [&_button]:rounded-2xl [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:py-4">
+                <button onClick={() => setSettingsOpen(true)}>Settings</button>
+                <button onClick={() => setAppStoreOpen(true)}>App store</button>
+                <button onClick={() => setEarnOpen(true)}>Earn</button>
+                <button onClick={() => setPremiumOpen(true)}>Premium</button>
+                {sidebarAspects.map(({id,name,icon: Icon,color}) =>
+                  <button key={id} onClick={() => goToMiniApp(id)}><Icon className="mx-auto mb-1" style={{color}}/>{name}</button>)}
+              </div>}
+            </main>
+            <nav aria-label="Main" className="flex shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+              {mobileTabs.map(([label, Icon]) => (
+                <button key={label} aria-current={pane === label ? 'page' : undefined}
+                  className="flex flex-col flex-1 items-center gap-1 py-2.5 text-xs text-muted-foreground aria-[current=page]:text-primary"
+                  onClick={() => label === 'Journal' ? window.location.assign('/journal.html?theme=' + theme) : setPane(label)}>
+                  <Icon size={21}/>{label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        ) : <>
         {/* Left Sidebar - Compact Aspect Navigation */}
         <aside className={cn(
           "w-16 h-full border-r backdrop-blur-xl flex flex-col z-20 transition-all duration-300",
@@ -904,7 +955,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="flex-1 flex flex-col h-full overflow-hidden relative">
           {/* Top Controls - Theme Toggle & View Toggle */}
           <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => router.push('/journal.html')}>
+            <Button variant="outline" size="sm" onClick={() => window.location.assign('/journal.html?theme=' + theme)}>
               Journal
             </Button>
             {/* View Mode Toggle */}
@@ -1087,6 +1138,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         )}
 
+        </>}
         {/* Settings Menu */}
         {settingsOpen && <SettingsMenu 
           isOpen={settingsOpen} 

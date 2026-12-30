@@ -66,6 +66,7 @@ import React from 'react';
 const validAspects = aspects.filter(a => a.id !== 'settings').map(a => a.id);
 
 export default function MiniAppPage() {
+  const [chat, setChat] = React.useState(false);
   const params = useParams();
   const router = useRouter();
   const aspectId = params.aspect as string;
@@ -88,7 +89,7 @@ export default function MiniAppPage() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex-shrink-0 px-6 py-4 flex items-center gap-4 border-b border-white/5">
+      <div className="flex-shrink-0 px-3 lg:px-6 py-3 flex items-center gap-2 lg:gap-4 border-b border-white/5">
         <Button
           variant="ghost"
           size="icon"
@@ -124,8 +125,9 @@ export default function MiniAppPage() {
             Mini-App Dashboard
           </p>
         </div>
+        <Button className="lg:hidden" onClick={() => setChat(!chat)}>{chat ? 'Overview' : 'Chat'}</Button>
         <Badge
-          className="text-xs"
+          className="hidden lg:flex text-xs"
           style={{ 
             backgroundColor: `${aspectConfig.color}20`,
             color: aspectConfig.color 
@@ -140,12 +142,12 @@ export default function MiniAppPage() {
       <div className="flex-1 overflow-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 h-full">
           {/* Left: Dashboard */}
-          <div className="p-6 overflow-auto border-r border-white/5">
+          <div className={cn("min-w-0 p-3 lg:p-6 overflow-auto border-r border-white/5", chat && "hidden lg:block")}>
             <MiniAppContent aspectId={aspectId as AspectType} theme={theme} color={aspectConfig.color} />
           </div>
           
           {/* Right: Chat - Aspect-specific mode */}
-          <div className="h-full overflow-hidden">
+          <div className={cn("min-w-0 h-full overflow-hidden", !chat && "hidden lg:block")}>
             <ProactiveChat mode="aspect" />
           </div>
         </div>

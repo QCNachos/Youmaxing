@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { aspects } from '@/lib/aspects';
-import { ChevronLeft, ChevronRight, User, Sparkles, ExternalLink, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useCarouselApps } from '@/hooks/useCarouselApps';
 
@@ -20,7 +20,7 @@ interface AvatarWithRingProps {
 
 export function AvatarWithRing({ compact = false }: AvatarWithRingProps) {
   const router = useRouter();
-  const { currentAspect, setCurrentAspect, theme } = useAppStore();
+  const { currentAspect, setCurrentAspect } = useAppStore();
   const [use3DAvatar, setUse3DAvatar] = useState(false); // Toggle for 3D character
   
   // Use centralized hook for carousel preferences
@@ -54,324 +54,77 @@ export function AvatarWithRing({ compact = false }: AvatarWithRingProps) {
       setCurrentAspect(carouselAspects[0].id);
     }
   }, [loading, carouselAspects, isInCarousel, setCurrentAspect]);
-  const Icon = currentAspectConfig?.icon;
-
-  // Navigate to the current aspect's mini-app page
-  const goToMiniApp = () => {
-    router.push(`/${effectiveAspect}`);
-  };
-
-  // Calculate positions for visible icons in an elongated ellipse
-  // Show up to 7 icons, but never more than available apps to avoid duplicates
-  const getVisibleAspects = () => {
-    const total = carouselAspects.length;
-    const visible: { aspect: (typeof carouselAspects)[number]; position: number }[] = [];
-    
-    // Determine how many icons to show on each side
-    // For 5 apps: show 2 on each side (total 5: -2, -1, 0, 1, 2)
-    // For 6 apps: show 2 on each side (total 5: -2, -1, 0, 1, 2) to avoid too much crowding
-    // For 7+ apps: show 3 on each side (total 7: -3, -2, -1, 0, 1, 2, 3)
-    const sideCount = total >= 7 ? 3 : Math.min(Math.floor((total - 1) / 2), 2);
-    
-    for (let i = -sideCount; i <= sideCount; i++) {
-      const index = (currentIndex + i + total) % total;
-      visible.push({
-        aspect: carouselAspects[index],
-        position: i,
-      });
-    }
-    return visible;
-  };
-
-  const visibleAspects = getVisibleAspects();
-
-  // Elongated ellipse positioning - WIDER spread (scaled for compact)
-  const getIconStyle = (position: number) => {
-    const baseRadiusX = compact ? 280 : 380; // Smaller in compact mode
-    const baseRadiusY = compact ? 55 : 80;
-    
-    // Increase angle spread so icons are further apart
-    const angleSpread = compact ? 22 : 18;
-    const baseAngle = -90;
-    const angle = baseAngle + (position * angleSpread);
-    
-    const x = Math.cos((angle * Math.PI) / 180) * baseRadiusX;
-    const y = Math.sin((angle * Math.PI) / 180) * baseRadiusY;
-    
-    const baseScale = position === 0 ? 1.1 : Math.abs(position) === 1 ? 0.95 : Math.abs(position) === 2 ? 0.8 : 0.65;
-    const scale = baseScale * (compact ? 0.8 : 1);
-    const opacity = position === 0 ? 1 : Math.abs(position) === 1 ? 0.75 : Math.abs(position) === 2 ? 0.5 : 0.3;
-    
-    return {
-      transform: `translate(${x}px, ${y}px) scale(${scale})`,
-      opacity,
-      zIndex: position === 0 ? 5 : 1,
-    };
-  };
-
-  // Compact mode sizing
-  const containerHeight = compact ? 'h-[280px]' : 'h-[420px]';
-  const avatarScale = compact ? 0.7 : 1;
-  const iconScale = compact ? 0.8 : 1;
-
-  // Show loading state
-  if (loading) {
-    return (
-      <div className={cn("relative w-full flex items-center justify-center overflow-visible transition-all duration-500", containerHeight)}>
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
+  const touch = useRef<[number,number] | null>(null);
+  if (!currentAspectConfig) return <p className="text-center p-6">Choose apps in Settings</p>;
+  const total = carouselAspects.length;
+  const slots = total === 1 ? [0] : total === 2 ? [0,1] : [-1,0,1];
   return (
-    <div className={cn("relative w-full flex items-center justify-center overflow-visible transition-all duration-500", containerHeight)}>
-      {/* Background Glow */}
-      <div 
-        className="absolute inset-0 transition-all duration-700 pointer-events-none"
-        style={{
-          background: `radial-gradient(ellipse at 50% 50%, ${currentAspectConfig?.color}15 0%, transparent 50%)`
-        }}
-      />
-
-      {/* Container for everything */}
-      <div className="relative flex flex-col items-center justify-center gap-6">
-        
-        {/* Active Icon Badge (at top, with space) - CLICKABLE to go to mini-app */}
-        <button 
-          onClick={goToMiniApp}
-          className="flex-shrink-0 group cursor-pointer" 
-          style={{ zIndex: 15 }}
-          title={`Open ${currentAspectConfig?.name}`}
-        >
-          <div 
-            className={cn(
-              "rounded-2xl flex items-center justify-center ring-2 ring-white/20 ring-offset-4 ring-offset-transparent shadow-2xl transition-all duration-500 group-hover:scale-110 group-hover:ring-white/40 relative",
-              compact ? "w-10 h-10" : "w-14 h-14"
-            )}
-            style={{
-              background: `linear-gradient(135deg, ${currentAspectConfig?.color}, ${currentAspectConfig?.color}80)`,
-              boxShadow: `0 10px 50px ${currentAspectConfig?.color}50`
-            }}
-          >
-            {Icon && <Icon className={cn("text-white transition-transform group-hover:scale-110", compact ? "h-5 w-5" : "h-7 w-7")} />}
-            <ExternalLink className={cn(
-              "absolute transition-all opacity-0 group-hover:opacity-100 text-white/80",
-              compact ? "-top-1 -right-1 h-3 w-3" : "top-0 right-0 h-3.5 w-3.5"
-            )} />
-          </div>
+    <section aria-label="App carousel" className={cn("relative flex shrink-0 justify-center items-center touch-pan-y", compact ? "py-2" : "pt-14 pb-5")}
+      onTouchStart={e => {touch.current = [e.touches[0].clientX,e.touches[0].clientY]}}
+      onTouchEnd={e => {
+        if (!touch.current) return;
+        const dx = e.changedTouches[0].clientX - touch.current[0];
+        const dy = e.changedTouches[0].clientY - touch.current[1];
+        touch.current = null;
+        if (Math.abs(dx) > Math.max(40, Math.abs(dy))) dx < 0 ? nextAspect() : prevAspect();
+      }}>
+      <button className="size-10 grid place-items-center shrink-0" aria-label="Previous app" disabled={total<2} onClick={prevAspect}><ChevronLeft/></button>
+      {slots.map(offset => {
+        const app = carouselAspects[(Math.max(0,currentIndex)+offset+total)%total];
+        const active = offset === 0;
+        return <button key={offset} aria-label={(active ? 'Open ' : 'Select ') + app.name}
+          onClick={() => active ? router.push('/'+app.id) : setCurrentAspect(app.id)}
+          className={cn("min-w-0 flex flex-col items-center justify-end transition-transform hover:scale-105",
+            active ? "w-[42%] max-w-52" : "w-[23%] max-w-32 text-muted-foreground")}>
+          <span className={cn("block aspect-square max-w-full", active ? compact ? "w-[min(29vw,15dvh)]" : "w-44" : compact ? "w-16" : "w-24")}
+            style={{background:'radial-gradient(closest-side,'+app.color+'35, transparent)'}}>
+            {active && use3DAvatar ? <Character3DScene aspectColor={app.color}/> : <Buddy app={app}/>}
+          </span>
+          <span className={cn("flex items-center gap-1 font-semibold",active ? "text-base" : "text-xs")}>
+            {app.name}{active && <ExternalLink size={14}/>}
+          </span>
         </button>
-
-        {/* Avatar + Carousel Container */}
-        <div className="relative flex items-center justify-center">
-          
-          {/* LAYER 1: Ellipse Track (behind everything) - WIDER */}
-          <div className={cn(
-            "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-all duration-500",
-            compact ? "w-[600px] h-[140px]" : "w-[800px] h-[200px]"
-          )} style={{ zIndex: 1 }}>
-            <div 
-              className={cn(
-                "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[100%] border border-white/[0.03] transition-all duration-500",
-                compact ? "w-[560px] h-[110px]" : "w-[760px] h-[160px]"
-              )}
-            />
-          </div>
-
-          {/* LAYER 2: Carousel Icons (behind avatar, in front of track) - WIDER container */}
-          <div className={cn(
-            "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-500",
-            compact ? "w-[600px] h-[140px]" : "w-[800px] h-[200px]"
-          )} style={{ zIndex: 2 }}>
-            <div className="relative w-full h-full flex items-center justify-center">
-              {visibleAspects.filter(({ position }) => position !== 0).map(({ aspect, position }) => {
-                const AspectIcon = aspect.icon;
-                
-                return (
-                  <button
-                    key={aspect.id}
-                    onClick={() => setCurrentAspect(aspect.id)}
-                    className="absolute transition-all duration-500 ease-out cursor-pointer hover:scale-110"
-                    style={getIconStyle(position)}
-                  >
-                    <div 
-                      className="w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 hover:ring-1 hover:ring-white/20"
-                      style={{
-                        background: `${aspect.color}25`,
-                      }}
-                    >
-                      <AspectIcon className="h-5 w-5 text-white/70" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* LAYER 3: Avatar (in front of carousel) */}
-          <div className="relative transition-all duration-500" style={{ zIndex: 10, transform: compact ? 'scale(0.7)' : 'scale(1)' }}>
-            <div className="relative w-40 h-52 flex items-center justify-center">
-              {/* Avatar Container with Glow */}
-              <div 
-                className="relative w-full h-full rounded-[3rem] transition-all duration-500 overflow-hidden"
-                style={{
-                  background: use3DAvatar 
-                    ? `linear-gradient(135deg, ${currentAspectConfig?.color}40, ${currentAspectConfig?.color}15)`
-                    : `linear-gradient(135deg, ${currentAspectConfig?.color}60, ${currentAspectConfig?.color}30)`,
-                  boxShadow: `
-                    0 25px 70px ${currentAspectConfig?.color}40,
-                    inset 0 0 50px ${currentAspectConfig?.color}20
-                  `
-                }}
-              >
-                {/* Inner Ring */}
-                <div 
-                  className="absolute inset-4 rounded-[2.25rem] border opacity-40 pointer-events-none"
-                  style={{ borderColor: currentAspectConfig?.color, zIndex: 20 }}
-                />
-                
-                {/* Character - Either 3D GLB or CSS */}
-                {use3DAvatar ? (
-                  /* 3D GLB Character */
-                  <div className="absolute inset-0">
-                    <Character3DScene aspectColor={currentAspectConfig?.color || '#8B5CF6'} />
-                  </div>
-                ) : (
-                  /* Original CSS Character */
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div 
-                    className="w-28 h-36 rounded-[1.75rem] relative animate-float"
-                    style={{ 
-                      background: `linear-gradient(180deg, ${currentAspectConfig?.color}, ${currentAspectConfig?.color}90)`,
-                      boxShadow: `0 18px 50px ${currentAspectConfig?.color}50`
-                    }}
-                  >
-                    {/* Face */}
-                    <div className="absolute top-4 left-1/2 -translate-x-1/2 w-16 h-16 bg-[#FFE4C9] rounded-full shadow-inner">
-                      <div className="absolute top-6 left-3 w-2.5 h-3 bg-[#2C1810] rounded-full" />
-                      <div className="absolute top-6 right-3 w-2.5 h-3 bg-[#2C1810] rounded-full" />
-                      <div className="absolute top-9 left-2 w-2.5 h-2 bg-pink-300/40 rounded-full" />
-                      <div className="absolute top-9 right-2 w-2.5 h-2 bg-pink-300/40 rounded-full" />
-                    </div>
-                    
-                    {/* Arms */}
-                    <div 
-                      className="absolute top-20 -left-4 w-5 h-12 rounded-full animate-wave"
-                      style={{ background: currentAspectConfig?.color }}
-                    />
-                    <div 
-                      className="absolute top-20 -right-4 w-5 h-12 rounded-full animate-wave"
-                      style={{ background: currentAspectConfig?.color, animationDelay: '0.5s' }}
-                    />
-                    
-                    {/* Aspect Badge on body */}
-                    <div 
-                      className="absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-lg"
-                      style={{ 
-                        background: `linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1))`,
-                        backdropFilter: 'blur(4px)',
-                      }}
-                    >
-                      {Icon && <Icon className="h-5 w-5" />}
-                    </div>
-                  </div>
-                </div>
-                )}
-              </div>
-              
-              {/* Ground Shadow */}
-              <div 
-                className="absolute -bottom-5 left-1/2 -translate-x-1/2 w-28 h-7 rounded-[100%] animate-pulse"
-                style={{ 
-                  background: `radial-gradient(ellipse, ${currentAspectConfig?.color}30, transparent)` 
-                }}
-              />
-              
-              {/* Avatar Toggle Button */}
-              <button
-                onClick={() => setUse3DAvatar(!use3DAvatar)}
-                className={cn(
-                  "absolute -bottom-2 right-0 w-8 h-8 rounded-full flex items-center justify-center transition-all hover:scale-110 shadow-lg",
-                  theme === 'light'
-                    ? "bg-white border border-violet-200 text-violet-600 hover:bg-violet-50"
-                    : "bg-slate-800 border border-white/20 text-white/80 hover:bg-slate-700"
-                )}
-                style={{ zIndex: 25 }}
-                title={use3DAvatar ? "Switch to default avatar" : "Switch to 3D avatar"}
-              >
-                {use3DAvatar ? <User className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* LAYER 4: Navigation Arrows (in front of everything, beside avatar) */}
-          <button
-            onClick={prevAspect}
-            className={cn(
-              "absolute top-1/2 -translate-y-1/2 w-11 h-11 rounded-full border flex items-center justify-center transition-all hover:scale-110 group",
-              theme === 'light'
-                ? "bg-white/80 hover:bg-white border-violet-200 hover:border-violet-300 shadow-md"
-                : "bg-white/5 hover:bg-white/15 border-white/10 hover:border-white/25"
-            )}
-            style={{
-              zIndex: 20,
-              left: 'calc(50% - 130px)',
-            }}
-          >
-            <ChevronLeft className={cn(
-              "h-5 w-5 transition-colors",
-              theme === 'light'
-                ? "text-slate-400 group-hover:text-violet-600"
-                : "text-white/50 group-hover:text-white"
-            )} />
-          </button>
-
-          <button
-            onClick={nextAspect}
-            className={cn(
-              "absolute top-1/2 -translate-y-1/2 w-11 h-11 rounded-full border flex items-center justify-center transition-all hover:scale-110 group",
-              theme === 'light'
-                ? "bg-white/80 hover:bg-white border-violet-200 hover:border-violet-300 shadow-md"
-                : "bg-white/5 hover:bg-white/15 border-white/10 hover:border-white/25"
-            )}
-            style={{
-              zIndex: 20,
-              left: 'calc(50% + 85px)',
-            }}
-          >
-            <ChevronRight className={cn(
-              "h-5 w-5 transition-colors",
-              theme === 'light'
-                ? "text-slate-400 group-hover:text-violet-600"
-                : "text-white/50 group-hover:text-white"
-            )} />
-          </button>
-        </div>
-
-        {/* Aspect Name - Below avatar - CLICKABLE to go to mini-app */}
-        <button 
-          onClick={goToMiniApp}
-          className="text-center flex-shrink-0 group cursor-pointer flex items-center gap-2" 
-          style={{ zIndex: 15 }}
-          title={`Open ${currentAspectConfig?.name}`}
-        >
-          <h2 
-            className={cn(
-              "font-bold tracking-tight transition-all duration-500 group-hover:opacity-80",
-              compact ? "text-lg" : "text-2xl"
-            )}
-            style={{ color: currentAspectConfig?.color }}
-          >
-            {currentAspectConfig?.name}
-          </h2>
-          <ExternalLink 
-            className={cn(
-              "transition-all opacity-0 group-hover:opacity-100",
-              compact ? "h-4 w-4" : "h-5 w-5"
-            )} 
-            style={{ color: currentAspectConfig?.color }}
-          />
-        </button>
-      </div>
-    </div>
+      })}
+      <button className="size-10 grid place-items-center shrink-0" aria-label="Next app" disabled={total<2} onClick={nextAspect}><ChevronRight/></button>
+      {!compact && <button className="absolute top-4 left-4 px-3 py-2 border rounded-full text-xs" aria-pressed={use3DAvatar} onClick={()=>setUse3DAvatar(!use3DAvatar)}>3D</button>}
+    </section>
   );
+}
+
+function Buddy({app:{id, color, icon: Emblem}}: {app: (typeof aspects)[number]}) {
+  const paint = useId();
+  const suit = 'url(#'+paint+')';
+  return <svg viewBox="0 0 120 120" aria-hidden="true" className="size-full" fill={suit} strokeLinejoin="round" strokeLinecap="round">
+    <defs><radialGradient id={paint} cx=".34" cy=".23" r=".82">
+      <stop stopColor="#fff"/><stop offset=".42" stopColor={color}/><stop offset="1" stopColor={color}/>
+    </radialGradient></defs>
+    <ellipse cx="60" cy="111" rx="35" ry="5" fill="#060921" opacity=".25"/>
+    <path d="M37 84Q15 99 17 79M80 83Q105 95 102 69" fill="none" stroke={color} strokeWidth="12"/>
+    <ellipse cx="45" cy="104" rx="12" ry="8"/><ellipse cx="75" cy="104" rx="12" ry="8"/>
+    <rect x="34" y="67" width="52" height="37" rx="17" fill={color}/>
+    <Emblem x={49} y={78} width={22} height={22} stroke="#15162d" strokeWidth={2.6} fill="none"/>
+    <rect x="18" y="21" width="84" height="56" rx="27" stroke={color} strokeWidth="2"/>
+    <rect x="26" y="33" width="68" height="37" rx="18" fill="#11152b" stroke="white" strokeOpacity=".5" strokeWidth="2"/>
+    <g fill="#f5fcff">
+      <rect x="42" y="42" width="7" height="13" rx="4"/><rect x="71" y="42" width="7" height="13" rx="4"/>
+      <path d="M55 56q5 7 10 0" stroke="white" strokeWidth="3" fill="none"/>
+      <path d="M37 58h6m34 0h6" stroke="#fc92ad" strokeWidth="4"/>
+    </g>
+    {id==='food' && <g fill="white" stroke="#abd9e0" strokeWidth="2">
+      <path d="M39 33V25C19 19 39 1 48 12C52 0 68 0 73 12C91 1 96 24 81 25V33Z"/>
+      <path d="M40 26h40M52 25v-7m16 7v-7"/>
+      <path d="M102 78V48m-7 0v9q7 10 14 0v-9" strokeWidth="4" stroke="#c8d6ec"/>
+    </g>}
+    {id==='sports' && <g>
+      <path d="M21 40Q32 2 87 23L108 37H54L28 44Z" fill={color}/><path d="M33 30H80L102 36H54Z" fill="#fff"/>
+      <circle cx="101" cy="63" r="16" fill="#ff883d"/><path d="M86 63h30m-15-16v32m-10-27q12 11 0 22m20 0q-12-11 0-22" stroke="#512d32" strokeWidth="2" fill="none"/>
+    </g>}
+    {id==='training' && <g><path d="M25 34Q60 26 95 34" stroke="white" strokeWidth="8" fill="none"/>
+      <path d="M82 61h33m-26-9v18m21-18v18" stroke="#8996b6" strokeWidth="8"/></g>}
+    {id==='films' && <g stroke="white" strokeWidth="3"><rect x="29" y="38" width="29" height="21" rx="6" fill="#ff375f88"/><rect x="62" y="38" width="29" height="21" rx="6" fill="#23baff88"/></g>}
+    {id==='business' && <g fill="#674632"><rect x="85" y="74" width="33" height="24" rx="4"/><path d="M95 74v-6h13v6M86 83h31" fill="none" stroke="#dca567" strokeWidth="3"/></g>}
+    {id==='finance' && <g><circle cx="100" cy="60" r="16" fill="#ffdc66" stroke="#eb9a24" strokeWidth="3"/><Emblem x={89} y={49} width={22} height={22} stroke="#855300" fill="none"/></g>}
+    {id==='events' && <path d="M36 30L54 3L73 27Z" stroke="#ffcc68" strokeWidth="4"/>}
+    {['travel','friends','family'].includes(id) && <Emblem x={82} y={36} width={37} height={37} stroke={color} fill="white" strokeWidth={2}/>}
+  </svg>;
 }

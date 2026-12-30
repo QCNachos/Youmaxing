@@ -14,8 +14,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
-  ChevronLeft, 
-  ChevronRight, 
   Plus, 
   Target, 
   CheckCircle2, 
@@ -60,10 +58,24 @@ export function CalendarSidebarEnhanced() {
   // Fetch user's trips for calendar integration
   const { trips } = useTrips();
 
-  // Debug: Log trips to verify they're being fetched
+  const [today, setToday] = useState(() => new Date());
   useEffect(() => {
-    console.log('📅 Calendar: Trips loaded:', trips);
-  }, [trips]);
+    const refresh = () => {
+      const now = new Date();
+      if (isSameDay(today, now)) return;
+      setToday(now);
+      if (date && isSameDay(date, today)) {
+        setDate(now);
+        if (format(currentMonth,'yyyy-MM') === format(today,'yyyy-MM')) setCurrentMonth(now);
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [today, date, currentMonth]);
 
   // Use the tasks and objectives hook
   const {
@@ -120,8 +132,6 @@ export function CalendarSidebarEnhanced() {
   const events = useMemo(() => {
     const unified = generateUnifiedEvents();
     const tripEvents = tripsToCalendarEvents(trips);
-    console.log('📅 Calendar: Trip events generated:', tripEvents);
-    console.log('📅 Calendar: Total events:', [...unified, ...tripEvents, ...manualEvents].length);
     return [...unified, ...tripEvents, ...manualEvents];
   }, [manualEvents, trips]);
 
@@ -363,38 +373,32 @@ export function CalendarSidebarEnhanced() {
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      {/* Month Navigation */}
-      <div className="px-3 pt-2 pb-1 flex-shrink-0">
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6"
-            onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="font-semibold text-foreground text-sm">{format(currentMonth, 'MMMM yyyy')}</span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6"
-            onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
+      <div className="px-4 pt-2 flex items-center justify-between">
+        <span className="text-sm font-semibold" aria-live="polite">
+          {date && isSameDay(date,today) && 'Today · '}{date && format(date, 'EEE, MMM d')}
+        </span>
+        <Button variant="outline" onClick={() => {
+          const now = new Date();
+          setToday(now); setDate(now); setCurrentMonth(now);
+        }}>Today</Button>
       </div>
-
       {/* Calendar */}
       <div className="px-2 py-1 flex justify-center flex-shrink-0">
         <Calendar
           mode="single"
+          today={today}
+          required
           selected={date}
           onSelect={setDate}
           month={currentMonth}
           onMonthChange={setCurrentMonth}
-          className="rounded-md w-full max-w-[300px] [&_td]:p-0 [&_th]:p-0 [&_button]:h-8 [&_button]:w-8"
+          className="w-full max-w-[340px] bg-transparent p-1 [--cell-size:2.25rem] [&_table]:w-full"
+          classNames={{
+            week: "grid grid-cols-7 mt-1",
+            day: "grid place-items-center p-0 min-w-0",
+            today: "[&_button]:font-bold [&_button]:underline [&_button]:underline-offset-4 [&_button]:decoration-2",
+            day_button: "rounded-full! size-9! min-w-0! focus-visible:outline-2 focus-visible:outline-primary"
+          }}
           showOutsideDays={false}
         />
       </div>
@@ -587,7 +591,7 @@ export function CalendarSidebarEnhanced() {
             ) : filteredTasks.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center">
                 <CheckCircle2 className="h-6 w-6 text-muted-foreground mb-1.5 opacity-50" />
-                <p className="text-xs text-muted-foreground mb-2">No tasks for today</p>
+                <p className="text-xs text-muted-foreground mb-2">No tasks for this date</p>
                 <Button size="sm" onClick={openAddTaskDialog} className="h-7 text-xs">
                   <Plus className="h-3 w-3 mr-1" />
                   Add Task
