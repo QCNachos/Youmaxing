@@ -6,7 +6,7 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/journal.html', import.meta.url),'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 
-async function open(storage = new Map(), hosted=false, model) {
+async function open(storage = new Map(), hosted=false, model, Voice) {
   const elements = {};
   class Element {
     value = '';
@@ -25,7 +25,7 @@ async function open(storage = new Map(), hosted=false, model) {
     location:{protocol:hosted?'https:':'file:'},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     fetch:async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})},
-    window:{LanguageModel:model,SpeechRecognition:class {
+    window:{setTimeout,LanguageModel:model,SpeechRecognition:Voice||class {
       start(){
         this.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:'500 ml water'}}]});
         this.onend();
@@ -107,4 +107,39 @@ test('local AI previews validated suggestions and preserves manual corrections',
   assert.equal(ui.mood.value,'7');
   assert.equal(ui.areas.querySelectorAll()[0].value,'Draft completed');
   assert.ok(closed);
+});
+
+test('interim speech survives early end, revisions replace words and retain the existing note',async()=>{
+  let voice;
+  const ui=await open(new Map(),false,null,class {start(){voice=this}});
+  ui.note.value='Morning.';
+  ui.mic.onclick();
+  assert.equal(voice.interimResults,true);
+  for(const transcript of ['I ran','I ran outside']){
+    voice.onresult({results:[{isFinal:false,0:{transcript}}]});
+  }
+  voice.onend();
+  assert.equal(ui.note.value,'Morning. I ran outside');
+  assert.equal(ui.note.readOnly,false);
+  assert.equal(await ui.save.onclick(),true);
+});
+test('permission failure releases controls and explains keyboard fallback',async()=>{
+  const ui=await open(new Map(),false,null,class {start(){this.onerror({error:'not-allowed'});this.onend()}});
+  ui.mic.onclick();
+  assert.match(ui.speech.textContent,/Allow microphone/);
+  assert.equal(ui.save.disabled,false);
+});
+test('empty sessions retry only once and manual stop does not restart',async()=>{
+  let starts=0;
+  const ui=await open(new Map(),false,null,class {
+    start(){if(++starts<=2)this.onend()}
+    stop(){this.onend()}
+  });
+  ui.mic.onclick();
+  await new Promise(resolve=>setTimeout(resolve,400));
+  assert.equal(starts,2);
+  assert.match(ui.speech.textContent,/No words/);
+  ui.mic.onclick();ui.mic.onclick();
+  assert.equal(ui.save.disabled,false);
+  assert.equal(starts,3);
 });

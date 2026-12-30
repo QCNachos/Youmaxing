@@ -3,36 +3,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daybook · Youmaxing</title>
 <style>
-*{box-sizing:border-box}body{background:#f3f4ef;color:#20352e;font:15px/1.5 system-ui;margin:0}main{width:min(1050px,94%);margin:24px auto}
-header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header,nav{justify-content:space-between}header{border-bottom:1px solid #ccd4cd;padding-bottom:18px}
-b,small,summary,label{font-weight:600}small{letter-spacing:1.6px;text-transform:uppercase;font-size:11px;color:#477364}
-a{color:inherit}h1,h2,p{margin:0}h1{font:clamp(34px,5vw,55px) Georgia;letter-spacing:-2px}h2{font:25px Georgia;margin-bottom:10px}
-nav{margin:25px 0}button,select,input,textarea{background:#fff;border:1px solid #dbe1da;color:inherit;font:inherit;border-radius:11px;min-width:0;padding:10px 12px}
-button,summary,select{cursor:pointer}button:hover{border-color:#508e73}button:disabled{opacity:.55;cursor:wait}button,select{font-weight:600;font-size:14px;min-height:43px}
-.primary{background:#154f41;color:white;border:0;padding-inline:20px}section{padding:22px;border-radius:20px;background:white;border:1px solid #dfe4dc;margin-bottom:15px}
+:root{color-scheme:dark;--base:#070812;--card:#101220;--ink:#f4f4ff;--muted:#afb2ca;--line:#292c41;--field:#0a0c18;--accent:#b0a4ff;--soft:#272548}
+:root.light{color-scheme:light;--base:#f6f5ff;--card:#fff;--ink:#171734;--muted:#555972;--line:#dfdff2;--field:#fafaff;--accent:#6046d8;--soft:#ece8ff}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse 85% 550px at 15% 0,#8664fa1f,transparent),var(--base);font:15px/1.5 system-ui,sans-serif}
+main{width:min(1050px,94%);margin:auto;padding-bottom:env(safe-area-inset-bottom)}
+header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,nav{justify-content:space-between}
+header{position:sticky;top:0;z-index:2;background:var(--base);padding:10px 0;border-bottom:1px solid var(--line)}
+header b{letter-spacing:-.5px;font-size:18px}
+a,small,#score,#status{color:var(--accent)}
+#back{text-decoration:none;display:inline-block;padding:8px 10px 8px 0}
+#back[hidden]{display:none}
+small{letter-spacing:1.4px;text-transform:uppercase;font-size:11px;font-weight:700}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,38px);letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.5px;margin-bottom:10px}
+nav{margin:20px 0}
+button,select,input,textarea{background:var(--field);border:1px solid var(--line);color:inherit;font:inherit;border-radius:13px;min-width:0;padding:10px 12px;scroll-margin-top:105px}
+button,select,summary{cursor:pointer;font-weight:600}
+button,select{font-size:14px;min-height:44px}
+button:hover,:focus-visible{border-color:var(--accent)}
+button:disabled{opacity:.55}
+.primary,#mic{background:linear-gradient(125deg,#6853dc,#8040c6);color:white;border:0}
+#mic[aria-pressed=true]{background:#b52a59}
+section{padding:22px;border-radius:22px;background:var(--card);border:1px solid var(--line);margin-bottom:15px;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}.grid>div{min-width:0}
-.hero{background:radial-gradient(ellipse at 100% 0%,#33695d,transparent 65%),#133e35;color:white}
-.hero small{color:#c5eabf}.hero button,.hero select{color:#173e35}.hero button{background:#d7f6aa;border:0}
-textarea,input:not([type=date]){width:100%}textarea{resize:vertical;display:block;background:#f8faf6}#note{margin:15px 0;font:19px/1.52 Georgia;background:#fff;color:#183c32;padding:16px}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}label,p,output{font-size:13px;color:#596e65}label{display:block;margin-top:9px}input,textarea{margin-top:4px;font:16px system-ui;color:#20352e}
-.hero p{color:#c7e1d9;margin-top:10px}#status{font-weight:600;color:#814524;overflow-wrap:anywhere}
-#week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:16px 0}#week button{padding:8px 0;background:#f3f5f1}#week .logged{background:#ddf2c8}#week .active{border:2px solid #246252}
-#carry{white-space:pre-wrap;overflow-wrap:anywhere;font:19px/1.45 Georgia;margin-top:8px}#focus{background:#e3efcf}details{margin:14px 0}footer{padding:12px 0}
-@media(max-width:740px){.grid{display:block}section{padding:16px}nav{margin:16px 0}.metrics{grid-template-columns:1fr 1fr}input[type=date]{max-width:158px}header{gap:14px}}
+.hero{background:radial-gradient(ellipse at 100% 0%,#8857f526,transparent 65%),var(--card)}
+textarea,input:not([type=date]){width:100%}textarea{resize:vertical;display:block}
+#note{margin:12px 0;font-size:17px;line-height:1.55;padding:14px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+label,p,output{font-size:13px;color:var(--muted)}
+label{display:block;margin-top:9px;font-weight:600}input,textarea{margin-top:4px;font:16px system-ui;color:var(--ink)}
+.hero p:not(:empty){margin-top:10px}#status{font-weight:600;overflow-wrap:anywhere;max-width:45vw}
+#week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:16px 0}
+#week button{padding:8px 0}#week .logged,#habits .done,#focus{background:var(--soft)}#week .active{border:2px solid var(--accent)}
+#carry{white-space:pre-wrap;font-size:18px;margin-top:8px}details{margin:14px 0}footer{padding:12px 0}
 #summary{display:grid;grid-template-columns:135px 1fr;align-items:center;gap:22px}
 #bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-#bars b{display:block;font-size:17px;margin:4px 0}progress{width:100%;height:10px;accent-color:#29765a}
-#score{font:40px Georgia;display:block;color:#154f41}
-#habits{margin:10px 0}#habits .done{background:#d7f6aa}
-#suggestions label{color:white;font-size:15px;overflow-wrap:anywhere;white-space:pre-line}
+#bars b{display:block;font-size:17px;margin:4px 0}progress{display:block;width:100%;height:8px;accent-color:#9380ff}
+#score{font-size:32px;display:block;font-weight:700}
+#habits{margin:10px 0}#suggestions label{white-space:pre-line}
 #suggestions input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
 #suggestions button{margin-top:10px}
-#status{max-width:55vw}header{position:sticky;top:0;z-index:2;background:#f3f4ef;padding:10px 0}
-button,textarea,input{scroll-margin-top:135px}
-@media(max-width:740px){#summary{grid-template-columns:1fr;gap:8px}#bars{grid-template-columns:1fr 1fr;gap:10px}#score{display:inline;font-size:28px}main{margin:0 auto}#summary p{display:inline;margin-left:8px}header b{font-size:12px}header{gap:4px}#bars b{font-size:15px}#bars small{font-size:10px}#save{padding:9px 13px}#bars progress{display:block}}
+@media(max-width:740px){
+.grid{display:block}section{padding:14px}nav{margin:12px 0}.metrics{grid-template-columns:1fr 1fr}
+nav .row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;width:100%;gap:5px}#date{width:100%;margin:0;padding-inline:5px}
+#summary{grid-template-columns:1fr;gap:8px}#bars{grid-template-columns:1fr 1fr;gap:8px}
+#score{display:inline;font-size:21px;margin-left:8px}#summary p{display:inline;margin-left:8px}
+header b{font-size:16px}header{gap:4px}header .row{flex:1;justify-content:flex-end}#status{max-width:30vw;font-size:11px}
+#bars b{font-size:14px}#bars small{font-size:10px}button,select{padding:9px}
+}
 </style>
 <main>
-<header><b>◒ &nbsp; YOUMAXING &nbsp; / &nbsp; Daybook</b><div class="row"><output id="status" role="status">Opening…</output><button id="save" class="primary" disabled>Save day</button></div></header>
+<header><b><a href="/dashboard" id="back" aria-label="Back to dashboard">←</a>Journal</b><div class="row"><output id="status" role="status">Opening…</output><button id="save" class="primary" disabled>Save day</button></div></header>
 <div id="fallback" hidden><section><h2>Choose where to save</h2><p id="reason"></p><div class="row"><a href="/login?next=/journal.html">Sign in</a><a href="?device=1">Use this browser only</a></div><p>Browser entries are unencrypted and do not sync. Export before clearing storage.</p></section></div>
 <div id="body" hidden>
 <nav><h1 id="heading"></h1><div class="row"><button id="prev" aria-label="Previous day">←</button><input aria-label="Journal date" id="date" type="date"><button id="next" aria-label="Next day">→</button><button id="today">Today</button></div></nav>
@@ -40,7 +62,7 @@ button,textarea,input{scroll-margin-top:135px}
 <div class="grid"><div>
 <section class="hero"><small>01 &nbsp; / &nbsp; Daily check-in</small>
 <textarea id="note" rows="6" aria-label="Daily entry" placeholder="How did the day go? Try “2.5 L of water, 8,200 steps, 45 min hockey, mood 8/10. Work: finished the forecast. Tomorrow: call the team.”"></textarea>
-<div class="row"><button id="mic">● &nbsp; Dictate</button><select aria-label="Dictation language" id="lang"><option value="en-CA">EN · CA</option><option value="fr-CA">FR · CA</option></select><button id="extract">Local fill ↓</button><button id="ai" hidden>✦ On-device AI</button></div>
+<div class="row"><button id="keyboard">Keyboard mic</button><button id="mic">● Dictate</button><select aria-label="Dictation language" id="lang"><option value="en-CA">EN · CA</option><option value="fr-CA">FR · CA</option></select><button id="extract">Local fill ↓</button><button id="ai" hidden>✦ On-device AI</button></div>
 <p id="aiStatus" role="status"></p><div id="suggestions"></div><p id="speech"  role="status">Browser dictation may process audio remotely. You can also use your keyboard microphone.</p>
 </section>
 <section><small>02 &nbsp; / &nbsp; Body & mind</small><h2>How you felt</h2><div class="metrics" id="metrics"></div>
@@ -59,10 +81,11 @@ button,textarea,input{scroll-margin-top:135px}
 </section>
 <section><small>Last seven days</small><h2 id="count"></h2><p id="streak"></p><div id="week"></div><p id="stats"></p></section>
 </div></div>
-<footer class="row"><button id="backup">Export journal</button><button id="restore">Import missing days</button><input id="transfer" type="file" accept=".json" hidden><button id="remove">Clear day</button><a href="/dashboard" id="back">Dashboard</a><p id="mode"></p></footer>
+<footer class="row"><button id="backup">Export journal</button><button id="restore">Import missing days</button><input id="transfer" type="file" accept=".json" hidden><button id="remove">Clear day</button><p id="mode"></p></footer>
 </div></main>
 <script>
 'use strict';
+if(location.search==='?theme=light')document.documentElement.classList.add('light');
 const $=id=>document.getElementById(id);
 const metrics={water:['Water · L',0,100],steps:['Steps',0,500000],minutes:['Active min',0,1440],sleep:['Sleep · h',0,24],mood:['Mood / 10',0,10],energy:['Energy / 10',0,10],stress:['Stress / 10',0,10]};
 for(const [id,[title,min,max]] of Object.entries(metrics)){
@@ -298,26 +321,77 @@ function extract(){
 }
 $('extract').onclick=extract;
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!Speech){$('mic').hidden=true;$('speech').textContent='Use your keyboard microphone or type here.'}
-$('mic').onclick=()=>{
-  if(recognizer){recognizer.stop();return}
-  const r=new Speech();recognizer=r;r.lang=$('lang').value;r.continuous=true;
+const note=$('note'), speech=$('speech'), mic=$('mic');
+const keyboardHint='Tap the microphone on your keyboard, speak, then tap Local fill or Save day.';
+const disclosure='Browser dictation may process audio remotely.';
+if(!Speech){mic.hidden=true;$('lang').hidden=true}
+speech.textContent=(Speech?disclosure+' ':'')+'On iPhone, tap Keyboard mic, then the microphone on the keyboard.';
+$('keyboard').onclick=()=>{
+  note.focus();
+  note.setSelectionRange(note.value.length,note.value.length);
+  speech.textContent=keyboardHint;
+};
+let stopVoice;
+mic.onclick=()=>{
+  if(recognizer){stopVoice();return}
+  if(!Speech||busy)return;
+  const original=note.value;
+  let stopped=false,finished=false,retries=0;
+  const controls=['save','keyboard','lang','date','today','prev','next','extract'];
+  controls.forEach(id=>$(id).disabled=true);
+  note.readOnly=true;
   aiToken++;$('suggestions').replaceChildren();$('aiStatus').textContent='';
-  $('mic').textContent='■ Stop';$('save').disabled=true;
-  $('speech').textContent='Listening… Pause between topics.';
-  let error='';
-  r.onresult=e=>{
-    for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){
-      $('note').value=($('note').value+' '+e.results[i][0].transcript).trim();changed();
-    }
+  mic.textContent='■ Stop';mic.setAttribute('aria-pressed','true');
+  function finish(message){
+    if(finished)return;
+    finished=true;recognizer=null;note.readOnly=false;
+    controls.forEach(id=>$(id).disabled=false);
+    mic.textContent='● Dictate';mic.setAttribute('aria-pressed','false');
+    const captured=note.value!==original;
+    if(captured&&!window.LanguageModel)extract();
+    speech.textContent=(captured?'Review your words and save the day. ':'No words received. ')+
+      (message||(captured?disclosure:'Tap Keyboard mic to use your phone’s dictation.'));
+  }
+  function listen(){
+    if(stopped||finished)return;
+    const base=note.value;
+    let r;
+    try{r=new Speech()}catch{finish('Use Keyboard mic.');return}
+    recognizer=r;r.lang=$('lang').value;r.continuous=true;r.interimResults=true;
+    speech.textContent='Listening… Tap Stop when finished.';
+    // Web Speech returns the entire session, including revisions to interim words.
+    r.onresult=e=>{
+      if(recognizer!==r)return;
+      const words=Array.from(e.results,result=>result[0].transcript.trim()).filter(Boolean).join(' ');
+      if(!words)return;
+      note.value=base+(/\S$/.test(base)?' ':'')+words;
+      note.scrollTop=note.scrollHeight;changed();
+    };
+    r.onerror=e=>{
+      if(recognizer!==r)return;
+      if(e.error==='no-speech'){r.onend();return}
+      const denied=['not-allowed','service-not-allowed'].includes(e.error);
+      finish(stopped?'':denied?'Allow microphone and speech access in browser settings, or tap Keyboard mic.':
+        'Voice input interrupted. Tap Keyboard mic to continue.');
+    };
+    r.onend=()=>{
+      if(recognizer!==r)return;
+      if(!stopped&&note.value===base&&retries++<1){
+        recognizer={};speech.textContent='No speech yet. Retrying once…';
+        window.setTimeout(listen,300);
+      }else finish();
+    };
+    try{r.start()}catch{finish('Could not start dictation. Tap Keyboard mic.')}
+  }
+  stopVoice=()=>{
+    if(stopped)return;
+    stopped=true;
+    const r=recognizer;
+    if(!r?.stop){finish();return}
+    try{r.stop()}catch{finish();return}
+    if(!finished)window.setTimeout(()=>{if(!finished){finish();r.abort?.()}},1500);
   };
-  r.onerror=()=>error='Dictation interrupted. Check microphone access or use keyboard dictation.';
-  r.onend=()=>{
-    recognizer=null;$('mic').textContent='● Dictate';$('save').disabled=false;
-    if($('note').value&&!window.LanguageModel)extract();
-    $('speech').textContent=error||'Review the transcript. Browser dictation may process audio remotely.';
-  };
-  try{r.start()}catch{r.onerror();r.onend()}
+  listen();
 };
 function readLocal(){return JSON.parse(localStorage.getItem(key)||'{"book":{},"revision":0}')}
 async function save(){
