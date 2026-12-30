@@ -1,30 +1,23 @@
 'use client';
 
-import { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { CalendarSidebar } from '@/components/CalendarSidebar';
+import { CalendarSidebarEnhanced as CalendarSidebar } from '@/components/CalendarSidebarEnhanced';
+import { useCalendarEvents } from '@/hooks/useCalendarEvents';
 import { AvatarWithRing } from '@/components/3d/AvatarWithRing';
 import dynamic from 'next/dynamic';
 import { MiniAppDashboard } from '@/components/MiniAppDashboard';
-import { ProactiveChat } from '@/components/ProactiveChat';
+const ProactiveChat = dynamic(() => import('@/components/ProactiveChat').then(m=>m.ProactiveChat));
 const SettingsMenu = dynamic(() => import('@/components/SettingsMenu').then(m => m.SettingsMenu));
 const EarnPanel = dynamic(() => import('@/components/EarnPanel').then(m => m.EarnPanel));
 const PremiumPanel = dynamic(() => import('@/components/PremiumPanel').then(m => m.PremiumPanel));
 const AppStore = dynamic(() => import('@/components/AppStore').then(m => m.AppStore));
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { ExpandedObjectivesDialogEnhanced } from '@/components/ExpandedObjectivesDialogEnhanced';
 import { Button } from '@/components/ui/button';
 import { useCarouselApps } from '@/hooks/useCarouselApps';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
-import { format, isSameDay, addDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, startOfWeek, endOfWeek } from 'date-fns';
+import { format, isSameDay, addDays, addMonths, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, startOfWeek, endOfWeek } from 'date-fns';
 import { useAppStore } from '@/lib/store';
 import { aspects } from '@/lib/aspects';
-import { useTrips } from '@/hooks/useTravel';
-import { generateUnifiedEvents } from '@/lib/unifiedCalendar';
-import { tripsToCalendarEvents } from '@/lib/tripsToCalendar';
 import {
   Sparkles,
   Calendar,
@@ -33,31 +26,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  Target,
-  CheckCircle2,
-  Clock,
-  Plus,
   Coins,
-  Smile,
-  Meh,
-  Frown,
-  Sun,
-  Zap,
-  Heart,
-  Coffee,
-  Battery,
-  BatteryLow,
-  BatteryFull,
-  Expand,
   MessageCircle,
   LayoutGrid,
   Store, BookOpen,
 } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
-// Filter out settings - it's a menu now
-const sidebarAspects = aspects.filter(a => a.id !== 'settings');
 
 // Theme-aware background component
 function ThemedBackground({ theme }: { theme: 'dark' | 'light' }) {
@@ -89,8 +64,8 @@ function ThemedBackground({ theme }: { theme: 'dark' | 'light' }) {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-violet-600/10 via-transparent to-transparent" />
       
       {/* Floating Orbs */}
-      <div className="absolute top-20 left-20 w-96 h-96 bg-violet-600/15 rounded-full blur-[128px] animate-pulse" />
-      <div className="absolute bottom-20 right-20 w-80 h-80 bg-pink-600/15 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '1s' }} />
+      <div className="absolute top-20 left-20 w-96 h-96 bg-violet-600/15 rounded-full blur-[128px] hidden lg:block" />
+      <div className="absolute bottom-20 right-20 w-80 h-80 bg-pink-600/15 rounded-full blur-[100px] hidden lg:block" style={{ animationDelay: '1s' }} />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-600/5 rounded-full blur-[150px]" />
       
       {/* Grid Pattern - Dark */}
@@ -99,605 +74,42 @@ function ThemedBackground({ theme }: { theme: 'dark' | 'light' }) {
   );
 }
 
-// Mock data for expanded calendar view
-const mockEvents = [
-  { id: '1', title: 'Gym Session', aspect: 'training', type: 'personal', date: new Date(), time: '07:00', priority: 'high' },
-  { id: '2', title: 'Dinner with Alex', aspect: 'friends', type: 'personal', date: new Date(), time: '19:00', priority: 'medium' },
-  { id: '3', title: 'Project Review', aspect: 'business', type: 'job', date: addDays(new Date(), 1), time: '14:00', priority: 'high' },
-  { id: '4', title: 'Team Standup', aspect: 'business', type: 'job', date: new Date(), time: '09:00', priority: 'medium' },
-  { id: '5', title: 'Meal Prep', aspect: 'food', type: 'personal', date: addDays(new Date(), 2), time: '18:00', priority: 'low' },
-];
-
-const mockObjectives = {
-  monthly: [
-    { id: 'm1', title: 'Launch Mobile App', progress: 65, aspect: 'business' },
-    { id: 'm2', title: 'Improve Fitness', progress: 80, aspect: 'training' },
-  ],
-  weekly: [
-    { id: 'w1', title: 'Complete UI Design', progress: 70, aspect: 'business' },
-    { id: 'w2', title: 'Strength Training', progress: 60, aspect: 'training' },
-  ],
-  daily: [
-    { id: 'd1', title: 'Review design mockups', status: 'completed', aspect: 'business' },
-    { id: 'd2', title: 'Upper body workout', status: 'in_progress', aspect: 'training' },
-    { id: 'd3', title: 'Call mom', status: 'pending', aspect: 'family' },
-    { id: 'd4', title: 'Finish report', status: 'pending', aspect: 'business' },
-  ]
-};
-
-// Mood data for the week
-const moodOptions = [
-  { id: 'great', icon: Smile, label: 'Great', color: '#22C55E' },
-  { id: 'good', icon: Sun, label: 'Good', color: '#84CC16' },
-  { id: 'okay', icon: Meh, label: 'Okay', color: '#EAB308' },
-  { id: 'tired', icon: Coffee, label: 'Tired', color: '#F97316' },
-  { id: 'stressed', icon: Zap, label: 'Stressed', color: '#EF4444' },
-  { id: 'sad', icon: Frown, label: 'Sad', color: '#6366F1' },
-];
-
-const energyLevels = [
-  { id: 'high', icon: BatteryFull, label: 'High Energy', color: '#22C55E' },
-  { id: 'medium', icon: Battery, label: 'Normal', color: '#EAB308' },
-  { id: 'low', icon: BatteryLow, label: 'Low Energy', color: '#EF4444' },
-];
-
-// Expanded Calendar View Component - Full page calendar
 function ExpandedCalendarView() {
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [viewMode, setViewMode] = useState<'month' | 'week' | 'day'>('month');
-  const [todayMood, setTodayMood] = useState<string | null>('good');
-  const [todayEnergy, setTodayEnergy] = useState<string | null>('medium');
-  const [moodNote, setMoodNote] = useState('');
-  const [eventsExpanded, setEventsExpanded] = useState(false);
-  const [objectivesExpanded, setObjectivesExpanded] = useState(false);
-  const [moodExpanded, setMoodExpanded] = useState(false);
-  const [typeFilter, setTypeFilter] = useState<'all' | 'personal' | 'job'>('all');
-
-  // Fetch user's trips for calendar integration
-  const { trips } = useTrips();
-
-  // Debug: Log trips to verify they're being fetched
-  useEffect(() => {
-    console.log('📅 Expanded Calendar: Trips loaded:', trips);
-  }, [trips]);
-
-  const getAspectColor = (aspectId: string) => {
-    return aspects.find((a) => a.id === aspectId)?.color || '#8B5CF6';
-  };
-
-  // Generate unified events including trips
-  const allEvents = useMemo(() => {
-    const unified = generateUnifiedEvents();
-    const tripEvents = tripsToCalendarEvents(trips);
-    console.log('📅 Expanded Calendar: Trip events generated:', tripEvents);
-    console.log('📅 Expanded Calendar: Total events:', [...unified, ...tripEvents, ...mockEvents].length);
-    return [...unified, ...tripEvents, ...mockEvents];
-  }, [trips]);
-
-  // Filter events based on type
-  const filteredEvents = allEvents.filter(event => 
-    typeFilter === 'all' ? true : event.type === typeFilter
-  );
-
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-  const calendarStart = startOfWeek(monthStart);
-  const calendarEnd = endOfWeek(monthEnd);
-  const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-  
-  // Calculate number of weeks for proper grid sizing
-  const numWeeks = Math.ceil(calendarDays.length / 7);
-
-  const getEventsForDay = (date: Date) => {
-    return filteredEvents.filter(event => isSameDay(event.date, date));
-  };
-
-  return (
-    <div className="flex gap-6 h-full min-h-[calc(100vh-200px)]">
-      {/* Main Calendar - Takes most of the space */}
-      <div className="flex-1 flex flex-col">
-        <Card className="flex-1 flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 flex-shrink-0">
-            <div className="flex items-center gap-4">
-              <CardTitle>Calendar</CardTitle>
-              <div className="flex items-center gap-1">
-                <Button
-                  variant={viewMode === 'month' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setViewMode('month')}
-                >
-                  Month
-                </Button>
-                <Button
-                  variant={viewMode === 'week' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setViewMode('week')}
-                >
-                  Week
-                </Button>
-                <Button
-                  variant={viewMode === 'day' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setViewMode('day')}
-                >
-                  Day
-                </Button>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="font-semibold min-w-[150px] text-center">
-                {format(currentMonth, 'MMMM yyyy')}
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setCurrentMonth(new Date())}>
-                Today
-              </Button>
-              {/* Type Filter */}
-              <div className="flex items-center gap-1 ml-4 bg-muted/50 rounded-lg p-0.5">
-                <button
-                  onClick={() => setTypeFilter('all')}
-                  className={cn(
-                    "px-2.5 py-1 text-xs font-medium rounded-md transition-all",
-                    typeFilter === 'all'
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Both
-                </button>
-                <button
-                  onClick={() => setTypeFilter('personal')}
-                  className={cn(
-                    "px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1",
-                    typeFilter === 'personal'
-                      ? "bg-gradient-to-r from-violet-500 to-pink-500 text-white shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Personal
-                </button>
-                <button
-                  onClick={() => setTypeFilter('job')}
-                  className={cn(
-                    "px-2.5 py-1 text-xs font-medium rounded-md transition-all flex items-center gap-1",
-                    typeFilter === 'job'
-                      ? "bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Job
-                </button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col pb-4">
-            {/* Month View */}
-            {viewMode === 'month' && (
-              <div className="flex-1 flex flex-col">
-                {/* Day headers */}
-                <div className="grid grid-cols-7 gap-1 mb-2 flex-shrink-0">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                    <div key={day} className="p-2 text-center text-sm font-medium text-muted-foreground">
-                      {day}
-                    </div>
-                  ))}
-                </div>
-                {/* Calendar grid - fills available space */}
-                <div 
-                  className="flex-1 grid grid-cols-7 gap-1"
-                  style={{ gridTemplateRows: `repeat(${numWeeks}, 1fr)` }}
-                >
-                  {calendarDays.map(day => {
-                    const dayEvents = getEventsForDay(day);
-                    const isCurrentMonth = isSameMonth(day, currentMonth);
-                    const isToday = isSameDay(day, new Date());
-                    const isSelected = isSameDay(day, selectedDate);
-
-                    return (
-                      <div
-                        key={day.toISOString()}
-                        className={cn(
-                          "p-2 border rounded-lg cursor-pointer transition-colors flex flex-col min-h-[80px]",
-                          !isCurrentMonth && "text-muted-foreground bg-muted/20",
-                          isToday && "bg-primary/10 border-primary",
-                          isSelected && "ring-2 ring-primary",
-                          "hover:bg-muted/50"
-                        )}
-                        onClick={() => setSelectedDate(day)}
-                      >
-                        <div className={cn(
-                          "text-sm font-medium mb-1 flex-shrink-0",
-                          isToday && "text-primary font-bold"
-                        )}>
-                          {format(day, 'd')}
-                        </div>
-                        <div className="space-y-1 flex-1 overflow-hidden">
-                          {dayEvents.slice(0, 3).map(event => (
-                            <div
-                              key={event.id}
-                              className="text-xs p-1 rounded truncate"
-                              style={{ backgroundColor: `${getAspectColor(event.aspect)}20`, color: getAspectColor(event.aspect) }}
-                            >
-                              {event.title}
-                            </div>
-                          ))}
-                          {dayEvents.length > 3 && (
-                            <div className="text-xs text-muted-foreground">
-                              +{dayEvents.length - 3} more
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+  const [selectedDate,setDate]=useState(()=>new Date());
+  const [view,setView]=useState<'Month'|'Week'|'Day'>('Month');
+  const {events,issue}=useCalendarEvents(selectedDate);
+  const first=view==='Month'?startOfWeek(startOfMonth(selectedDate)):view==='Week'?startOfWeek(selectedDate):selectedDate;
+  const last=view==='Month'?endOfWeek(endOfMonth(selectedDate)):view==='Week'?endOfWeek(selectedDate):selectedDate;
+  const step=(n:number)=>setDate(view==='Month'?addMonths(selectedDate,n):addDays(selectedDate,n*(view==='Week'?7:1)));
+  return <div className="grid grid-cols-[minmax(0,1fr)_320px] gap-4">
+    <section className="min-w-0">
+      <div className="flex items-center flex-wrap gap-2 mb-4">
+        {(['Month','Week','Day'] as const).map(mode=>
+          <Button size="sm" key={mode} variant={mode===view?'default':'outline'} onClick={()=>setView(mode)}>{mode}</Button>)}
+        <Button size="icon" aria-label="Previous" onClick={()=>step(-1)}><ChevronLeft/></Button>
+        <strong>{format(selectedDate,'MMM yyyy')}</strong>
+        <Button size="icon" aria-label="Next" onClick={()=>step(1)}><ChevronRight/></Button>
+        <Button variant="outline" onClick={()=>setDate(new Date())}>Today</Button>
       </div>
-
-{/* Sidebar - Events, Objectives & Mood - Equal Heights */}
-      <div className="w-[320px] flex-shrink-0 grid grid-rows-3 gap-3 h-full">
-        {/* Selected Day Events - Fixed Height */}
-        <Card className="flex flex-col min-h-0 overflow-hidden">
-          <CardHeader className="pb-2 pt-3 px-4 flex-shrink-0 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Calendar className="h-4 w-4" />
-              {format(selectedDate, 'EEE, MMM d')}
-            </CardTitle>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-6 w-6 text-muted-foreground hover:text-foreground"
-              onClick={() => setEventsExpanded(true)}
-            >
-              <Expand className="h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="px-4 pb-3 flex-1 overflow-hidden flex flex-col">
-            <div className="flex-1 overflow-auto">
-              {getEventsForDay(selectedDate).length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
-                  <Calendar className="h-5 w-5 mb-1.5 opacity-50" />
-                  <p className="text-xs">No events</p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {getEventsForDay(selectedDate).slice(0, 3).map(event => (
-                    <div
-                      key={event.id}
-                      className="p-2 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="w-2 h-2 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: getAspectColor(event.aspect) }}
-                        />
-                        <p className="font-medium text-xs truncate flex-1">{event.title}</p>
-                        <span className="text-[10px] text-muted-foreground">{event.time}</span>
-                      </div>
-                    </div>
-                  ))}
-                  {getEventsForDay(selectedDate).length > 3 && (
-                    <p className="text-[10px] text-muted-foreground text-center">
-                      +{getEventsForDay(selectedDate).length - 3} more
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Objectives Overview - Fixed Height */}
-        <Card className="flex flex-col min-h-0 overflow-hidden">
-          <CardHeader className="pb-2 pt-3 px-4 flex-shrink-0 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Target className="h-4 w-4" />
-              Objectives
-            </CardTitle>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-6 w-6 text-muted-foreground hover:text-foreground"
-              onClick={() => setObjectivesExpanded(true)}
-            >
-              <Expand className="h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="px-4 pb-3 flex-1 overflow-hidden flex flex-col">
-            <div className="flex-1 overflow-auto space-y-1.5">
-              {mockObjectives.monthly.slice(0, 2).map(obj => (
-                    <div key={obj.id} className="p-2 rounded-lg bg-muted/50">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-medium truncate">{obj.title}</span>
-                        <span className="text-[10px] text-muted-foreground">{obj.progress}%</span>
-                      </div>
-                      <Progress value={obj.progress} className="h-1" />
-                    </div>
-                  ))}
-              <div className="pt-1 border-t border-border mt-2">
-                <p className="text-[10px] text-muted-foreground mb-1">Daily Tasks</p>
-                {mockObjectives.daily.slice(0, 2).map(task => (
-                  <div key={task.id} className="flex items-center gap-1.5 py-0.5">
-                      <CheckCircle2
-                        className={cn(
-                        "h-3 w-3 flex-shrink-0",
-                          task.status === 'completed' ? 'text-green-500 fill-green-500' : 'text-muted-foreground'
-                        )}
-                      />
-                      <span className={cn(
-                      "text-[11px] truncate",
-                        task.status === 'completed' && 'line-through text-muted-foreground'
-                      )}>
-                        {task.title}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Mood Board - Fixed Height */}
-        <Card className="flex flex-col min-h-0 overflow-hidden">
-          <CardHeader className="pb-2 pt-3 px-4 flex-shrink-0 flex flex-row items-center justify-between">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Heart className="h-4 w-4 text-pink-500" />
-              Mood
-            </CardTitle>
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="h-6 w-6 text-muted-foreground hover:text-foreground"
-              onClick={() => setMoodExpanded(true)}
-            >
-              <Expand className="h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="px-4 pb-3 flex-1 overflow-hidden flex flex-col justify-center">
-            {/* Mood Selection */}
-            <div className="flex items-center justify-between gap-1 mb-3">
-              {moodOptions.map(mood => {
-                const Icon = mood.icon;
-                const isSelected = todayMood === mood.id;
-                return (
-                  <button
-                    key={mood.id}
-                    onClick={() => setTodayMood(mood.id)}
-                    className={cn(
-                      "flex-1 p-2 rounded-lg flex items-center justify-center transition-all",
-                      isSelected ? "ring-2 ring-offset-1" : "hover:bg-muted/50"
-                    )}
-                    style={isSelected ? { 
-                      backgroundColor: `${mood.color}20`,
-                      outlineColor: mood.color 
-                    } : undefined}
-                    title={mood.label}
-                  >
-                    <Icon 
-                      className="h-4 w-4" 
-                      style={{ color: isSelected ? mood.color : undefined }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Weekly Trend */}
-            <div>
-              <p className="text-[10px] text-muted-foreground mb-1">This week</p>
-              <div className="flex gap-0.5">
-                {['great', 'good', 'okay', 'good', 'great', 'tired', 'good'].map((mood, i) => {
-                  const moodConfig = moodOptions.find(m => m.id === mood);
-                  return (
-                    <div 
-                      key={i}
-                      className="flex-1 h-2 rounded-full"
-                      style={{ backgroundColor: moodConfig?.color || '#888' }}
-                      title={`${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}: ${moodConfig?.label}`}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      {issue && <p role="alert">{issue}</p>}
+      <div className={cn('grid gap-1',view==='Day'?'grid-cols-1':'grid-cols-7')}>
+        {eachDayOfInterval({start:first,end:last}).map(day=>{
+          const rows=events.filter(e=>isSameDay(day,e.date));
+          return <button key={day.toISOString()} onClick={()=>setDate(day)}
+            className={cn('rounded-xl border p-2 min-h-24 min-w-0 flex flex-col gap-1 text-left text-xs',
+              !isSameMonth(day,selectedDate)&&'text-muted-foreground',isSameDay(day,selectedDate)&&'border-primary bg-primary/10')}>
+            <strong className={isSameDay(day,new Date())?'underline underline-offset-4 text-primary':''}>{format(day,'EEE d')}</strong>
+            {(view==='Month'?rows.slice(0,3):rows).map(row=><span key={row.id} className="w-full truncate" title={row.title}>{row.time} {row.title}</span>)}
+            {view==='Month'&&rows.length>3&&<span>+{rows.length-3} more</span>}
+            {!rows.length && view==='Day' && <span>No events scheduled</span>}
+          </button>;
+        })}
       </div>
-
-      {/* Expanded Events Dialog */}
-      <Dialog open={eventsExpanded} onOpenChange={setEventsExpanded}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              {format(selectedDate, 'EEEE, MMMM d, yyyy')}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-auto space-y-2 py-2">
-            {getEventsForDay(selectedDate).length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                <p>No events scheduled for this day</p>
-              </div>
-            ) : (
-              getEventsForDay(selectedDate).map(event => (
-                <div
-                  key={event.id}
-                  className="p-3 rounded-xl bg-muted/50 hover:bg-muted transition-colors"
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className="w-3 h-3 rounded-full mt-1 flex-shrink-0"
-                      style={{ backgroundColor: getAspectColor(event.aspect) }}
-                    />
-                    <div className="flex-1">
-                      <p className="font-medium">{event.title}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-sm text-muted-foreground flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5" />
-                          {event.time}
-                        </span>
-                        <Badge
-                          variant="secondary"
-                          className="text-xs"
-                          style={{ 
-                            backgroundColor: `${getAspectColor(event.aspect)}20`,
-                            color: getAspectColor(event.aspect)
-                          }}
-                        >
-                          {aspects.find(a => a.id === event.aspect)?.name}
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <Button className="w-full" variant="outline">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Event
-          </Button>
-        </DialogContent>
-      </Dialog>
-
-      {/* Expanded Objectives Dialog - Enhanced */}
-      <ExpandedObjectivesDialogEnhanced
-        open={objectivesExpanded}
-        onOpenChange={setObjectivesExpanded}
-        selectedDate={selectedDate}
-      />
-
-      {/* Expanded Mood Dialog */}
-      <Dialog open={moodExpanded} onOpenChange={setMoodExpanded}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Heart className="h-5 w-5 text-pink-500" />
-              Today&apos;s Mood & Energy
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6 py-2">
-            {/* Mood Selection */}
-            <div>
-              <p className="text-sm text-muted-foreground mb-3">How are you feeling today?</p>
-              <div className="grid grid-cols-6 gap-2">
-                {moodOptions.map(mood => {
-                  const Icon = mood.icon;
-                  const isSelected = todayMood === mood.id;
-                  return (
-                    <button
-                      key={mood.id}
-                      onClick={() => setTodayMood(mood.id)}
-                      className={cn(
-                        "p-3 rounded-xl flex flex-col items-center gap-1 transition-all",
-                        isSelected ? "ring-2 ring-offset-2" : "hover:bg-muted/50"
-                      )}
-                      style={isSelected ? { 
-                        backgroundColor: `${mood.color}20`,
-                        outlineColor: mood.color 
-                      } : undefined}
-                    >
-                      <Icon 
-                        className="h-6 w-6" 
-                        style={{ color: isSelected ? mood.color : undefined }}
-                      />
-                      <span className="text-[10px]" style={{ color: isSelected ? mood.color : undefined }}>
-                        {mood.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Energy Level */}
-            <div>
-              <p className="text-sm text-muted-foreground mb-3">Energy level</p>
-              <div className="grid grid-cols-3 gap-2">
-                {energyLevels.map(energy => {
-                  const Icon = energy.icon;
-                  const isSelected = todayEnergy === energy.id;
-                  return (
-                    <button
-                      key={energy.id}
-                      onClick={() => setTodayEnergy(energy.id)}
-                      className={cn(
-                        "p-3 rounded-xl flex items-center justify-center gap-2 transition-all",
-                        isSelected ? "ring-2 ring-offset-2" : "bg-muted/50 hover:bg-muted"
-                      )}
-                      style={isSelected ? { 
-                        backgroundColor: `${energy.color}20`,
-                        outlineColor: energy.color,
-                        color: energy.color
-                      } : undefined}
-                    >
-                      <Icon className="h-5 w-5" />
-                      <span className="text-sm">{energy.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Note */}
-            <div>
-              <p className="text-sm text-muted-foreground mb-2">Add a note (optional)</p>
-              <textarea 
-                className="w-full p-3 text-sm rounded-xl bg-muted/50 border-0 resize-none placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary"
-                rows={3}
-                placeholder="How's your day going? Any thoughts?"
-                value={moodNote}
-                onChange={(e) => setMoodNote(e.target.value)}
-              />
-            </div>
-
-            {/* Weekly Trend */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-sm text-muted-foreground">This week&apos;s trend</p>
-                <span className="text-xs text-muted-foreground">7 day streak 🔥</span>
-              </div>
-              <div className="flex gap-1">
-                {['great', 'good', 'okay', 'good', 'great', 'tired', 'good'].map((mood, i) => {
-                  const moodConfig = moodOptions.find(m => m.id === mood);
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                      <div 
-                        className="w-full h-8 rounded-lg flex items-center justify-center"
-                        style={{ backgroundColor: moodConfig?.color || '#888' }}
-                      >
-                        {moodConfig && <moodConfig.icon className="h-4 w-4 text-white" />}
-                      </div>
-                      <span className="text-[10px] text-muted-foreground">
-                        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+    </section>
+    <aside className="h-[70dvh] min-h-[460px] bg-card border rounded-2xl">
+      <CalendarSidebar key={format(selectedDate,'yyyy-MM-dd')} initialDay={selectedDate}/>
+    </aside>
+  </div>
 }
 
 const narrow = () => window.matchMedia('(max-width: 1023px)').matches;
@@ -731,8 +143,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     ? aspects.filter(a => a.id !== 'settings')
     : getFilteredAspects();
 
-  const mobile = useSyncExternalStore(subscribeWidth, narrow, () => false);
+  const mobile = useSyncExternalStore(subscribeWidth, narrow, () => true);
   const [pane, setPane] = useState<string>('Home');
+  const [opened,setOpened]=useState<string[]>([]);
+  const [plan,setPlan]=useState(0);
+  function selectPane(name:string) {
+    setPane(name);
+    setOpened(previous=>previous.includes(name)?previous:[...previous,name]);
+  }
+  function planDay(){
+    setPlan(n=>n+1);
+    if(mobile)selectPane('Calendar');
+    else setCalendarOpen(true);
+  }
   const params = useParams();
   if (params.aspect) return <main className="h-dvh overflow-hidden bg-background">{children}</main>;
 
@@ -756,13 +179,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </header>
             <main className="min-h-0 flex-1 flex flex-col">
               {pane === 'Home' && <>
-                <AvatarWithRing compact />
-                <div className="flex-1 min-h-0 bg-card/60 border-t border-border rounded-t-3xl"><MiniAppDashboard /></div>
+                <AvatarWithRing compact items={sidebarAspects} loading={prefsLoading} />
+                <div className="flex-1 min-h-0 bg-card/60 border-t border-border rounded-t-3xl"><MiniAppDashboard onCalendar={planDay} /></div>
               </>}
-              <div hidden={pane !== 'Calendar'} className="h-full overflow-y-auto">
-                <div className="h-full min-h-[620px] mx-auto max-w-lg bg-card/80"><CalendarSidebar /></div>
-              </div>
-              <div hidden={pane !== 'Chat'} className="h-full"><ProactiveChat mode="global" /></div>
+              {opened.includes('Calendar') && <div hidden={pane !== 'Calendar'} className="h-full overflow-y-auto">
+                <div className="h-full min-h-[620px] mx-auto max-w-lg bg-card/80"><CalendarSidebar key={plan} startTasks={plan>0} /></div>
+              </div>}
+              {opened.includes('Chat') && <div hidden={pane !== 'Chat'} className="h-full"><ProactiveChat mode="global" /></div>}
               {pane === 'More' && <div className="overflow-auto grid grid-cols-2 gap-3 p-4 [&_button]:rounded-2xl [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:py-4">
                 <button onClick={() => setSettingsOpen(true)}>Settings</button>
                 <button onClick={() => setAppStoreOpen(true)}>App store</button>
@@ -776,7 +199,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               {mobileTabs.map(([label, Icon]) => (
                 <button key={label} aria-current={pane === label ? 'page' : undefined}
                   className="flex flex-col flex-1 items-center gap-1 py-2.5 text-xs text-muted-foreground aria-[current=page]:text-primary"
-                  onClick={() => label === 'Journal' ? window.location.assign('/journal.html?theme=' + theme) : setPane(label)}>
+                  onClick={() => label === 'Journal' ? window.location.assign('/journal.html?theme=' + theme) : selectPane(label)}>
                   <Icon size={21}/>{label}
                 </button>
               ))}
@@ -988,7 +411,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           {/* Top Section - Avatar with Icon Ring (same size in both modes) */}
           <div className="flex-shrink-0">
-            <AvatarWithRing />
+            <AvatarWithRing items={sidebarAspects} loading={prefsLoading} />
           </div>
 
           {/* Bottom Section - View Mode Dependent */}
@@ -1005,7 +428,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
             </div>
           ) : (
-            /* Dashboard View - Split Layout */
+            /* Daily overview */
             <div className="flex-1 flex gap-4 p-4 pt-0 overflow-hidden min-h-0">
               {/* Mini-App Dashboard - Left Side */}
               <div className={cn(
@@ -1014,17 +437,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   ? "bg-white/60 border-violet-200/40 shadow-lg shadow-violet-200/20"
                   : "bg-card/20 border-border/20"
               )}>
-                <MiniAppDashboard />
-              </div>
-
-              {/* Global Chat - Right Side */}
-              <div className={cn(
-                "w-[360px] flex-shrink-0 backdrop-blur-sm rounded-3xl border overflow-hidden",
-                theme === 'light'
-                  ? "bg-white/60 border-violet-200/40 shadow-lg shadow-violet-200/20"
-                  : "bg-card/20 border-border/20"
-              )}>
-                <ProactiveChat mode="global" />
+                <MiniAppDashboard onCalendar={planDay} />
               </div>
             </div>
           )}
@@ -1033,14 +446,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Calendar Sidebar - Always visible on right side (wider) */}
         <aside
           className={cn(
-            'h-full backdrop-blur-xl border-l z-20 transition-all duration-500 ease-out flex-shrink-0 overflow-hidden',
+            'h-full flex flex-col backdrop-blur-xl border-l z-20 transition-all duration-500 ease-out flex-shrink-0 overflow-hidden',
             calendarOpen ? 'w-[360px]' : 'w-0',
             theme === 'light'
               ? "bg-white/95 border-violet-200/50 shadow-[-8px_0_32px_-8px_rgba(139,92,246,0.15)]"
               : "bg-card/90 border-border"
           )}
         >
-          {calendarOpen && (
+          {calendarOpen && !calendarExpanded && (
             <>
           <div className={cn(
             "p-4 border-b flex items-center justify-between",
@@ -1065,7 +478,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </Button>
                 </div>
               </div>
-              <CalendarSidebar />
+              <div className="flex-1 min-h-0 overflow-y-auto"><div className="h-full min-h-[640px]"><CalendarSidebar key={plan} startTasks={plan>0} /></div></div>
             </>
           )}
         </aside>

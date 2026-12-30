@@ -6,7 +6,7 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/journal.html', import.meta.url),'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 
-async function open(storage = new Map(), hosted=false, model, Voice) {
+async function open(storage = new Map(), hosted=false, model, Voice, search='') {
   const elements = {};
   class Element {
     value = '';
@@ -22,7 +22,7 @@ async function open(storage = new Map(), hosted=false, model, Voice) {
   for(const [,id] of html.matchAll(/ id="(\w+)"/g)) elements[id]=new Element();
   await runInNewContext(script,{
     document:{getElementById:id=>elements[id],createElement:()=>new Element()},
-    location:{protocol:hosted?'https:':'file:'},
+    URLSearchParams,location:{search,protocol:hosted?'https:':'file:'},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     fetch:async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})},
     window:{setTimeout,LanguageModel:model,SpeechRecognition:Voice||class {
@@ -110,10 +110,11 @@ test('local AI previews validated suggestions and preserves manual corrections',
 });
 
 test('interim speech survives early end, revisions replace words and retain the existing note',async()=>{
-  let voice;
-  const ui=await open(new Map(),false,null,class {start(){voice=this}});
+  const sessions=[];
+  const ui=await open(new Map(),false,null,class {start(){sessions.push(this)}});
   ui.note.value='Morning.';
   ui.mic.onclick();
+  const voice=sessions[0];
   assert.equal(voice.interimResults,true);
   for(const transcript of ['I ran','I ran outside']){
     voice.onresult({results:[{isFinal:false,0:{transcript}}]});
@@ -142,4 +143,18 @@ test('empty sessions retry only once and manual stop does not restart',async()=>
   ui.mic.onclick();ui.mic.onclick();
   assert.equal(ui.save.disabled,false);
   assert.equal(starts,3);
+});
+
+test('home day link respects local calendar date, skips missing days and counts zero',async()=>{
+  const book={};
+  for(const [d,minutes] of [[1,10],[3,20],[5,30],[9,0],[12,60],[14,30]]){
+    book['2026-12-'+String(d).padStart(2,'0')]={minutes:String(minutes)};
+  }
+  const storage=new Map([['youmaxing.daybook.v1',JSON.stringify({book,revision:1})]]);
+  const ui=await open(storage,false,null,null,'?day=2026-12-14');
+  assert.equal(ui.date.value,'2026-12-14');
+  assert.equal(ui.minutes.value,'30');
+  assert.match(ui.trend.textContent,/Active min  \+10 \(3 vs 3 days\)/);
+  await ui.prev.onclick();
+  assert.match(ui.trend.textContent,/at least 3 days/);
 });

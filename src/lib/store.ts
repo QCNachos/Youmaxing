@@ -23,7 +23,7 @@ interface AppState {
   isChatOpen: boolean;
   toggleChat: () => void;
 
-  // View Mode (chat-first is default)
+  // View Mode (daily overview is default)
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   toggleViewMode: () => void;
@@ -82,7 +82,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   toggleChat: () => set((state) => ({ isChatOpen: !state.isChatOpen })),
 
   // View Mode (chat-first is default)
-  viewMode: 'chat',
+  viewMode: 'dashboard',
   setViewMode: (mode) => set({ viewMode: mode }),
   toggleViewMode: () => set((state) => ({ 
     viewMode: state.viewMode === 'chat' ? 'dashboard' : 'chat' 

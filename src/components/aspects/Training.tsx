@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AspectLayout, EmptyState, ItemCard } from './AspectLayout';
+import { AspectLayout, EmptyState } from './AspectLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -14,8 +14,6 @@ import {
   Flame, 
   Timer, 
   TrendingUp, 
-  Calendar,
-  Plus,
   Zap,
   Heart,
   Target,
@@ -28,12 +26,11 @@ import {
   Activity,
 } from 'lucide-react';
 import type { TrainingLog, TrainingType, BodyPart, WorkoutTemplate } from '@/types/database';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { WeightHeightTracker } from '@/components/WeightHeightTracker';
 import { 
   LogWorkoutDialog, 
   WeeklyRecap, 
-  SleepTracker, 
   SportsFeedBox, 
   ResourceLibrary,
   AIWorkoutGenerator,
@@ -164,17 +161,16 @@ export function Training() {
     createLog, 
     updateLog, 
     deleteLog,
-    refetch 
+    error,
   } = useTrainingLogs();
 
   const { weeklyTotals } = useWeeklyWorkoutSummary();
 
   // Stats for header
   const stats = [
-    { label: 'This Week', value: `${weeklyTotals.workouts} workouts`, trend: 'up' as const },
-    { label: 'Total Time', value: formatDuration(weeklyTotals.duration), trend: 'up' as const },
-    { label: 'Streak', value: '7 days', trend: 'up' as const }, // TODO: Calculate actual streak
-    { label: 'Calories', value: weeklyTotals.calories.toLocaleString(), trend: 'up' as const },
+    { label: 'This Week', value: `${weeklyTotals.workouts} workouts` },
+    { label: 'Total Time', value: formatDuration(weeklyTotals.duration) },
+    { label: 'Calories', value: weeklyTotals.calories.toLocaleString() },
   ];
 
   const handleSaveWorkout = async (data: Parameters<React.ComponentProps<typeof LogWorkoutDialog>['onSave']>[0]) => {
@@ -184,7 +180,7 @@ export function Training() {
       await createLog(data);
     }
     setEditingWorkout(null);
-    refetch();
+    window.dispatchEvent(new Event('youmaxing:workout'));
   };
 
   const handleEditWorkout = (workout: TrainingLog) => {
@@ -195,6 +191,7 @@ export function Training() {
   const handleDeleteWorkout = async (id: string) => {
     if (confirm('Are you sure you want to delete this workout?')) {
       await deleteLog(id);
+      window.dispatchEvent(new Event('youmaxing:workout'));
     }
   };
 
@@ -219,7 +216,7 @@ export function Training() {
       calories_burned: null,
       heart_rate_avg: null,
       heart_rate_max: null,
-      workout_date: new Date().toISOString().split('T')[0],
+      workout_date: format(new Date(),'yyyy-MM-dd'),
       completed_at: null,
       created_at: '',
       exercises: template.exercises.map((ex, i) => ({
@@ -246,6 +243,7 @@ export function Training() {
   return (
     <AspectLayout
       aspectId="training"
+      hideHeader
       stats={stats}
       onAddNew={() => {
         setEditingWorkout(null);
@@ -253,13 +251,14 @@ export function Training() {
       }}
       addNewLabel="Log Workout"
     >
+      {error && <p role="alert">{error}</p>}
       {/* Weekly Recap - Always visible at top */}
       <div className="mb-6">
         <WeeklyRecap onDayClick={handleDayClick} />
       </div>
 
       <Tabs defaultValue="log" className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="flex w-full overflow-x-auto justify-start">
           <TabsTrigger value="log" className="text-xs sm:text-sm">
             <Dumbbell className="h-4 w-4 mr-1 hidden sm:inline" />
             Log
@@ -430,7 +429,7 @@ export function Training() {
                             "text-sm",
                             theme === 'light' ? "text-slate-500" : "text-white/60"
                           )}>
-                                  {format(new Date(workout.workout_date), 'MMM d')}
+                                  {format(parseISO(workout.workout_date), 'MMM d')}
                           </span>
                         </div>
                       </div>
@@ -502,7 +501,11 @@ export function Training() {
 
         {/* Sleep Tab */}
         <TabsContent value="sleep" className="mt-6">
-          <SleepTracker />
+          <Card><CardContent className="p-5">
+            <h3 className="font-semibold">Sleep</h3>
+            <p className="text-sm text-muted-foreground my-3">Enter last night’s hours in your daily journal to compare your weeks.</p>
+            <Button asChild><a href={'/journal.html?theme='+theme+'#sleep'}>Log sleep</a></Button>
+          </CardContent></Card>
         </TabsContent>
 
         {/* Templates Tab */}
@@ -634,6 +637,7 @@ export function Training() {
           }
         }}
         onSave={handleSaveWorkout}
+        selectedDate={selectedDate}
         editingLog={editingWorkout}
         distanceUnit="km" // TODO: Get from user preferences
       />

@@ -48,6 +48,20 @@ try{
   const read=await (await fetch(endpoint,{headers:second})).json();
   assert.deepEqual(read.book,payload.book);
   assert.equal((await put()).status,409);
+  const summary=await (await fetch(endpoint+'?overview=2026-01-02',{headers:second})).json();
+  assert.equal(summary.logged[0],true);
+  assert.equal(summary.logged[1],false);
+  assert.ok(!JSON.stringify(summary).includes('Synthetic check'));
+  assert.equal((await fetch(endpoint+'?overview=2026-02-30',{headers:first})).status,400);
+  const training=origin+'/api/training/logs';
+  const sessionData={title:'Test session',type:'cardio',workout_date:'2026-01-02',duration_seconds:1845,distance_km:5};
+  const added=await fetch(training,{method:'POST',headers:{...first,'content-type':'application/json'},body:JSON.stringify(sessionData)});
+  assert.equal(added.status,200);
+  const trainingDay=await (await fetch(training+'?startDate=2026-01-02&endDate=2026-01-02',{headers:second})).json();
+  assert.equal(trainingDay.logs[0].duration_seconds,1845);
+  assert.equal(trainingDay.logs[0].distance_km,5);
+  const otherDay=await (await fetch(training+'?startDate=2026-01-03&endDate=2026-01-03',{headers:second})).json();
+  assert.equal(otherDay.logs.length,0);
   console.log('Full dashboard, two account sessions and stale write protection passed');
 }finally{
   process.kill(-server.pid,'SIGTERM');

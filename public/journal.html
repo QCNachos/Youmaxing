@@ -79,13 +79,14 @@ header b{font-size:16px}header{gap:4px}header .row{flex:1;justify-content:flex-e
 <details><summary>Customize life areas</summary><p>One per line, up to 15. Use these names as spoken or typed headings. Previous entries keep their labels.</p><textarea aria-label="Area names" id="names" rows="5"></textarea><button id="apply">Apply areas</button></details>
 <label>Tomorrow’s priorities<textarea id="tomorrow" rows="3" placeholder="What are the next one to three moves?"></textarea></label>
 </section>
-<section><small>Last seven days</small><h2 id="count"></h2><p id="streak"></p><div id="week"></div><p id="stats"></p></section>
+<section><small>Last seven days</small><h2 id="count"></h2><p id="streak"></p><div id="week"></div><p id="stats"></p><h3>Compared with the previous 7 days</h3><p id="trend"></p></section>
 </div></div>
 <footer class="row"><button id="backup">Export journal</button><button id="restore">Import missing days</button><input id="transfer" type="file" accept=".json" hidden><button id="remove">Clear day</button><p id="mode"></p></footer>
 </div></main>
 <script>
 'use strict';
-if(location.search==='?theme=light')document.documentElement.classList.add('light');
+const query=new URLSearchParams(location.search);
+if(query.get('theme')==='light')document.documentElement.classList.add('light');
 const $=id=>document.getElementById(id);
 const metrics={water:['Water · L',0,100],steps:['Steps',0,500000],minutes:['Active min',0,1440],sleep:['Sleep · h',0,24],mood:['Mood / 10',0,10],energy:['Energy / 10',0,10],stress:['Stress / 10',0,10]};
 for(const [id,[title,min,max]] of Object.entries(metrics)){
@@ -97,7 +98,7 @@ for(const [id,[title,min,max]] of Object.entries(metrics)){
 const fields=['note','activity','feelings','tomorrow',...Object.keys(metrics)];
 const defaults=['Work','Project 1','Project 2'];
 const key='youmaxing.daybook.v1';
-let local=location.protocol==='file:'||location.search==='?device=1',state={revision:0,book:{}},dirty=false,busy=false,recognizer,day;
+let local=location.protocol==='file:'||query.get('device')==='1',state={revision:0,book:{}},dirty=false,busy=false,recognizer,day;
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 function offset(n){const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)}
 function status(msg){$('status').textContent=msg}
@@ -177,8 +178,9 @@ function initDashboard(data){
   }
   paintHabits();
   let streak=0;
-  while(streak<36500&&state.book[offset(-streak)])streak++;
-  $('streak').textContent=streak+' day'+(streak===1?'':'s')+' in a row through this date';
+  const pending=day===iso(new Date())&&!state.book[day];
+  while(streak<36500&&state.book[offset(-streak-(pending?1:0))])streak++;
+  $('streak').textContent=streak+' day'+(streak===1?'':'s')+(pending?' in a row through yesterday':' in a row through this date');
 }
 $('setGoals').onclick=()=>{
   const names=[...new Set($('custom').value.split('\n').map(s=>s.trim()).filter(Boolean))];
@@ -296,6 +298,18 @@ function show(date){
     const avg=values.reduce((a,b)=>a+b,0)/values.length;
     return metrics[id][0]+'  '+Number(avg.toFixed(2))+' ('+values.length+'d)';
   }).filter(Boolean).join('  ·  ')||'Daily averages appear after you save.';
+  const average=(start,id)=>{
+    const samples=Array.from({length:7},(_,i)=>state.book[offset(start-i)]?.[id])
+      .filter(x=>x!=null && x!=='' && Number.isFinite(Number(x))).map(Number);
+    if(samples.length<3)return null;
+    return {value:samples.reduce((a,b)=>a+b,0)/samples.length,n:samples.length};
+  };
+  $('trend').textContent=Object.keys(metrics).map(id=>{
+    const now=average(0,id),prev=average(-7,id);
+    if(!now||!prev)return '';
+    const delta=Number((now.value-prev.value).toFixed(2));
+    return metrics[id][0]+'  '+(delta>0?'+':'')+delta+' ('+now.n+' vs '+prev.n+' days)';
+  }).filter(Boolean).join(' · ')||'Log a metric on at least 3 days in each week to compare averages. Missing days are skipped.';
 }
 function extract(){
   const t=$('note').value;
@@ -422,7 +436,12 @@ async function save(){
 async function go(date){
   $('date').value=day;
   if(!date||recognizer||busy)return;
-  if(!dirty||await save())show(date);
+  if(!dirty||await save()){
+    show(date);
+    query.set('day',date);
+    window.history?.replaceState(null,'','?'+query);
+    status(local?'Browser only':'Account journal');
+  }
 }
 $('date').onchange=e=>go(e.target.value);
 $('prev').onclick=()=>go(offset(-1));$('next').onclick=()=>go(offset(1));$('today').onclick=()=>go(iso(new Date()));
@@ -506,7 +525,14 @@ $('backup').onclick=()=>{
     $('ai').hidden=false;
     $('back').hidden=location.protocol==='file:';
     $('mode').textContent=local?'Stored unencrypted in this browser only. Export regularly.':'Account storage · Reload before editing on another device.';
-    show(iso(new Date()));$('body').hidden=false;$('save').disabled=false;status(local?'Browser only':'Account journal');
+    const requested=query.get('day');
+    const valid=/^\d{4}-\d\d-\d\d$/.test(requested)&&iso(new Date(requested+'T12:00:00'))===requested;
+    show(valid?requested:iso(new Date()));$('body').hidden=false;$('save').disabled=false;status(local?'Browser only':'Account journal');
+    const focus=(location.hash||'').slice(1);
+    if([...fields,'habits','goals','stats'].includes(focus)){
+      $(focus).scrollIntoView({block:'center'});
+      $(focus).focus?.({preventScroll:true});
+    }
   }catch(err){
     $('fallback').hidden=false;status('Journal unavailable');
     $('reason').textContent=local?'Allow storage in this browser and reload.':err.message==='login'?'Sign in to open your account journal.':'Account storage is unavailable. Check your connection or database setup. No changes were made.';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar } from '@/components/ui/calendar';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +24,6 @@ import {
   ExternalLink,
   Trash2,
   Edit,
-  X,
   Loader2,
   AlertCircle,
   Expand,
@@ -34,35 +33,29 @@ import { format, isSameDay } from 'date-fns';
 import { aspects } from '@/lib/aspects';
 import type { AspectType } from '@/types/database';
 import { useTasksAndObjectives } from '@/hooks/useTasksAndObjectives';
-import { 
-  generateUnifiedEvents, 
-  type CalendarEvent,
-} from '@/lib/unifiedCalendar';
-import { useTrips } from '@/hooks/useTravel';
-import { tripsToCalendarEvents } from '@/lib/tripsToCalendar';
+import { useCalendarEvents } from '@/hooks/useCalendarEvents';
+import type { CalendarEvent } from '@/lib/unifiedCalendar';
 import { ExpandedObjectivesDialogEnhanced } from '@/components/ExpandedObjectivesDialogEnhanced';
 
 type DialogType = 'addTask' | 'addWeekly' | 'addMonthly' | 'editTask' | 'editWeekly' | 'editMonthly' | 'addEvent' | null;
 
-export function CalendarSidebarEnhanced() {
+export function CalendarSidebarEnhanced({initialDay,startTasks=false}:{initialDay?:Date;startTasks?:boolean}={}) {
   const router = useRouter();
-  const [date, setDate] = useState<Date | undefined>(new Date());
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [date, setDate] = useState<Date | undefined>(initialDay ?? new Date());
+  const [currentMonth, setCurrentMonth] = useState(initialDay ?? new Date());
   const [dialogType, setDialogType] = useState<DialogType>(null);
-  const [activeTab, setActiveTab] = useState<'events' | 'tasks' | 'objectives'>('events');
+  const [activeTab, setActiveTab] = useState<'events' | 'tasks' | 'objectives'>(startTasks?'tasks':'events');
   const [typeFilter, setTypeFilter] = useState<'all' | 'personal' | 'job'>('all');
-  const [manualEvents, setManualEvents] = useState<CalendarEvent[]>([]);
+  const {events,saveEvent,saving,issue,ready}=useCalendarEvents(currentMonth);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [objectivesExpanded, setObjectivesExpanded] = useState(false);
   
-  // Fetch user's trips for calendar integration
-  const { trips } = useTrips();
 
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
     const refresh = () => {
       const now = new Date();
-      if (isSameDay(today, now)) return;
+      if (initialDay || isSameDay(today, now)) return;
       setToday(now);
       if (date && isSameDay(date, today)) {
         setDate(now);
@@ -75,7 +68,7 @@ export function CalendarSidebarEnhanced() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [today, date, currentMonth]);
+  }, [today, date, currentMonth, initialDay]);
 
   // Use the tasks and objectives hook
   const {
@@ -127,14 +120,6 @@ export function CalendarSidebarEnhanced() {
     time: '',
     priority: 'medium' as 'low' | 'medium' | 'high'
   });
-
-  // Generate unified events from all mini-apps + manual events + trips
-  const events = useMemo(() => {
-    const unified = generateUnifiedEvents();
-    const tripEvents = tripsToCalendarEvents(trips);
-    return [...unified, ...tripEvents, ...manualEvents];
-  }, [manualEvents, trips]);
-
   // Apply type filter
   const filteredEvents = events.filter(event => 
     typeFilter === 'all' ? true : event.type === typeFilter
@@ -287,7 +272,7 @@ export function CalendarSidebarEnhanced() {
     setDialogType('addEvent');
   };
 
-  const handleEventSubmit = () => {
+  const handleEventSubmit = async () => {
     const event: CalendarEvent = {
       id: `manual-${Date.now()}`,
       title: eventForm.title,
@@ -300,7 +285,8 @@ export function CalendarSidebarEnhanced() {
       status: 'scheduled',
       source: 'manual',
     };
-    setManualEvents([...manualEvents, event]);
+    if(!await saveEvent(event))return;
+    setTypeFilter('all');
     closeDialog();
   };
 
@@ -315,8 +301,8 @@ export function CalendarSidebarEnhanced() {
       closeDialog();
     } catch (err) {
       console.error('Error saving task:', err);
-      const errorMsg = (err instanceof Error ? err.message : '') || 'Failed to save task. Make sure you ran the database migration!';
-      alert(`Error: ${errorMsg}\n\nIf you see "foreign key constraint", you need to run the migration file: 00013_fix_life_aspects.sql`);
+
+      alert('Could not save. Your draft is still open.');
     }
   };
 
@@ -330,8 +316,8 @@ export function CalendarSidebarEnhanced() {
       closeDialog();
     } catch (err) {
       console.error('Error saving weekly objective:', err);
-      const errorMsg = (err instanceof Error ? err.message : '') || 'Failed to save weekly objective';
-      alert(`Error: ${errorMsg}\n\nIf you see "foreign key constraint" or "409", you need to run the migration file: 00013_fix_life_aspects.sql`);
+
+      alert('Could not save. Your draft is still open.');
     }
   };
 
@@ -345,8 +331,8 @@ export function CalendarSidebarEnhanced() {
       closeDialog();
     } catch (err) {
       console.error('Error saving monthly objective:', err);
-      const errorMsg = (err instanceof Error ? err.message : '') || 'Failed to save monthly objective';
-      alert(`Error: ${errorMsg}\n\nIf you see "foreign key constraint" or "409", you need to run the migration file: 00013_fix_life_aspects.sql`);
+
+      alert('Could not save. Your draft is still open.');
     }
   };
 
@@ -373,6 +359,8 @@ export function CalendarSidebarEnhanced() {
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
+      {issue && <p role="alert" className="text-xs p-2 text-destructive">{issue}</p>}
+      {initialDay ? <h3 className="p-3 font-semibold">{format(initialDay,'EEEE, MMM d')}</h3> : <>
       <div className="px-4 pt-2 flex items-center justify-between">
         <span className="text-sm font-semibold" aria-live="polite">
           {date && isSameDay(date,today) && 'Today · '}{date && format(date, 'EEE, MMM d')}
@@ -399,10 +387,13 @@ export function CalendarSidebarEnhanced() {
             today: "[&_button]:font-bold [&_button]:underline [&_button]:underline-offset-4 [&_button]:decoration-2",
             day_button: "rounded-full! size-9! min-w-0! focus-visible:outline-2 focus-visible:outline-primary"
           }}
+          modifiers={{ booked: filteredEvents.map(event=>event.date) }}
+          modifiersClassNames={{booked:"relative after:absolute after:bottom-0 after:h-1 after:w-1 after:rounded-full after:bg-primary"}}
           showOutsideDays={false}
         />
       </div>
 
+      </>}
       {/* Type Filter */}
       <div className="px-3 py-2 border-t border-border flex-shrink-0">
         <div className="flex items-center justify-between">
@@ -493,7 +484,7 @@ export function CalendarSidebarEnhanced() {
               <div className="flex-1 flex flex-col items-center justify-center">
                 <CalendarIcon className="h-6 w-6 text-muted-foreground mb-1.5 opacity-50" />
                 <p className="text-xs text-muted-foreground">No events scheduled</p>
-                <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={openAddEventDialog}>
+                <Button size="sm" variant="outline" className="mt-2 min-h-9 text-xs" onClick={openAddEventDialog}>
                   <Plus className="h-3 w-3 mr-1" />
                   Add Event
                 </Button>
@@ -505,7 +496,7 @@ export function CalendarSidebarEnhanced() {
                     {todayEvents.map((event) => (
                       <div
                         key={event.id}
-                        onClick={() => goToAspect(event.aspect)}
+                        onClick={() => event.source==='manual' ? alert([event.title,event.time,event.description].filter(Boolean).join('\n')) : goToAspect(event.aspect)}
                         className="p-2 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer border border-transparent hover:border-border group"
                       >
                         <div className="flex items-start gap-2">
@@ -515,6 +506,8 @@ export function CalendarSidebarEnhanced() {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
                               <p className="font-medium text-xs truncate">{event.title}</p>
+                              {event.source==='manual' && <button className="ml-auto p-2" aria-label={'Delete '+event.title} disabled={saving}
+                                onClick={e=>{e.stopPropagation();if(confirm('Delete '+event.title+'?'))void saveEvent(event,true)}}><Trash2 size={15}/></button>}
                               {event.status === 'completed' && (
                                 <CheckCircle2 className="h-3 w-3 text-green-500 flex-shrink-0" />
                               )}
@@ -553,7 +546,7 @@ export function CalendarSidebarEnhanced() {
                 <Button 
                   size="sm" 
                   variant="ghost" 
-                  className="w-full mt-1 h-7 text-xs text-muted-foreground hover:text-foreground flex-shrink-0" 
+                  className="w-full mt-1 min-h-9 text-xs text-muted-foreground hover:text-foreground flex-shrink-0" 
                   onClick={openAddEventDialog}
                 >
                   <Plus className="h-3 w-3 mr-1" />
@@ -592,7 +585,7 @@ export function CalendarSidebarEnhanced() {
               <div className="flex-1 flex flex-col items-center justify-center">
                 <CheckCircle2 className="h-6 w-6 text-muted-foreground mb-1.5 opacity-50" />
                 <p className="text-xs text-muted-foreground mb-2">No tasks for this date</p>
-                <Button size="sm" onClick={openAddTaskDialog} className="h-7 text-xs">
+                <Button size="sm" onClick={openAddTaskDialog} className="min-h-9 text-xs">
                   <Plus className="h-3 w-3 mr-1" />
                   Add Task
                 </Button>
@@ -678,7 +671,7 @@ export function CalendarSidebarEnhanced() {
                 <Button 
                   size="sm" 
                   variant="outline" 
-                  className="w-full mt-1.5 h-7 text-xs flex-shrink-0" 
+                  className="w-full mt-1.5 min-h-9 text-xs flex-shrink-0" 
                   onClick={openAddTaskDialog}
                 >
                   <Plus className="h-3 w-3 mr-1" />
@@ -1201,13 +1194,11 @@ export function CalendarSidebarEnhanced() {
               </div>
             </div>
           </div>
+          {issue && <p role="alert">{issue}</p>}
           <DialogFooter>
-            <Button variant="outline" onClick={closeDialog}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleEventSubmit}
-              disabled={!eventForm.title.trim()}
+            <Button variant="outline" onClick={closeDialog}>Cancel</Button>
+            <Button onClick={handleEventSubmit}
+              disabled={!eventForm.title.trim() || saving || !ready}
               className="bg-gradient-to-r from-violet-600 to-pink-600"
             >
               Add Event

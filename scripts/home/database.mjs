@@ -112,6 +112,10 @@ if(marker==='f'){
     insert into youmaxing_private.bootstrap default values;
     notify pgrst, 'reload schema';
     commit;`].join('\n'));
+} else {
+  // Existing private installations skip the original bootstrap. Only apply the additive patch.
+  const patch=fs.readFileSync(path.join(root,'supabase','migrations','20261230_training_session.sql'),'utf8');
+  sql("begin;\n"+patch+"\nnotify pgrst, 'reload schema';\ncommit;");
 }
 compose('up','-d','realtime');
 const anon=settings.ANON_KEY;

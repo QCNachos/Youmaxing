@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns';
 /**
  * Convert trips from database to calendar events
  */
@@ -12,7 +13,7 @@ export function tripsToCalendarEvents(trips: Trip[]): CalendarEvent[] {
     // Only add trips with dates
     if (!trip.start_date) return;
     
-    const startDate = new Date(trip.start_date);
+    const startDate = parseISO(trip.start_date);
     
     // Determine status emoji and color
     let emoji = '✈️';
@@ -54,7 +55,7 @@ export function tripsToCalendarEvents(trips: Trip[]): CalendarEvent[] {
     
     // Add end date as separate event if exists
     if (trip.end_date) {
-      const endDate = new Date(trip.end_date);
+      const endDate = parseISO(trip.end_date);
       events.push({
         id: `trip-end-${trip.id}`,
         title: `${emoji} ${trip.destination} - Return`,

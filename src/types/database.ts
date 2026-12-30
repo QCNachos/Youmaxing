@@ -1040,6 +1040,8 @@ export type Database = {
       }
       training_logs: {
         Row: {
+          session_day: string | null
+          session_details: Json | null
           completed_at: string | null
           created_at: string | null
           duration_minutes: number | null
@@ -1051,6 +1053,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          session_day?: string | null
+          session_details?: Json | null
           completed_at?: string | null
           created_at?: string | null
           duration_minutes?: number | null
@@ -1062,6 +1066,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          session_day?: string | null
+          session_details?: Json | null
           completed_at?: string | null
           created_at?: string | null
           duration_minutes?: number | null

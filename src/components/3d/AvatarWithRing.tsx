@@ -6,7 +6,7 @@ import { useAppStore } from '@/lib/store';
 import { aspects } from '@/lib/aspects';
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useCarouselApps } from '@/hooks/useCarouselApps';
+
 
 // Filter out settings - it's a menu now, not an aspect
 const aspectsWithoutSettings = aspects.filter(a => a.id !== 'settings');
@@ -16,16 +16,15 @@ const Character3DScene = dynamic(() => import('./Character3DScene'), { ssr: fals
 
 interface AvatarWithRingProps {
   compact?: boolean;
+  items?: typeof aspects;
+  loading?: boolean;
 }
 
-export function AvatarWithRing({ compact = false }: AvatarWithRingProps) {
+export function AvatarWithRing({ compact = false,items: carouselAspects=aspectsWithoutSettings,loading=false }: AvatarWithRingProps) {
   const router = useRouter();
   const { currentAspect, setCurrentAspect } = useAppStore();
   const [use3DAvatar, setUse3DAvatar] = useState(false); // Toggle for 3D character
   
-  // Use centralized hook for carousel preferences
-  const { getFilteredAspects, loading } = useCarouselApps();
-  const carouselAspects = loading ? aspectsWithoutSettings : getFilteredAspects();
 
   // Find current aspect in the filtered carousel apps
   // If current aspect is not in carousel, default to first carousel app
@@ -66,7 +65,10 @@ export function AvatarWithRing({ compact = false }: AvatarWithRingProps) {
         const dx = e.changedTouches[0].clientX - touch.current[0];
         const dy = e.changedTouches[0].clientY - touch.current[1];
         touch.current = null;
-        if (Math.abs(dx) > Math.max(40, Math.abs(dy))) dx < 0 ? nextAspect() : prevAspect();
+        if (Math.abs(dx) > Math.max(40, Math.abs(dy))) {
+          if(dx<0) nextAspect();
+          else prevAspect();
+        }
       }}>
       <button className="size-10 grid place-items-center shrink-0" aria-label="Previous app" disabled={total<2} onClick={prevAspect}><ChevronLeft/></button>
       {slots.map(offset => {

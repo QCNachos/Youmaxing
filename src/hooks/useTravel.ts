@@ -141,11 +141,11 @@ export function useTrips() {
     await fetchTrips();
   };
 
-  const autoConvertCompleted = async () => {
+  const autoConvertCompleted = useCallback(async () => {
     if (!user) return;
     await autoConvertCompletedTrips(user.id);
     await fetchTrips();
-  };
+  }, [user, fetchTrips]);
 
   return {
     trips,

@@ -110,7 +110,7 @@ function getGlobalWelcomeMessage(): ProactiveMessage {
   return {
     id: 'global-welcome',
     type: 'ai-response',
-    content: `${greeting}! I'm your AI buddy, connected to all your life areas. Ask me anything about your training, meals, goals, or just say hi!`,
+    content: `${greeting}! What would you like to work on today?`,
     timestamp: new Date(),
     isFromUser: false,
   };
@@ -127,7 +127,8 @@ export function ProactiveChat({ mode = 'aspect' }: ProactiveChatProps) {
   const [messages, setMessages] = useState<ProactiveMessage[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
+  const [configured,setConfigured]=useState<boolean|null>(null);
   const [selectedModel, setSelectedModel] = useState<string>('auto');
   const [availableModels, setAvailableModels] = useState<ModelInfo[]>([]);
   const [showModelSelector, setShowModelSelector] = useState(false);
@@ -149,12 +150,13 @@ export function ProactiveChat({ mode = 'aspect' }: ProactiveChatProps) {
     fetch('/api/chat/models')
       .then(res => res.json())
       .then(data => {
+        setConfigured(Boolean(data.openaiConfigured));
         setAvailableModels(data.models || []);
         if (data.defaultModel) {
           setSelectedModel(data.defaultModel);
         }
       })
-      .catch(err => console.error('Failed to fetch models:', err));
+      .catch(()=>setConfigured(false));
   }, []);
 
   // Load conversation history from database
@@ -267,7 +269,7 @@ export function ProactiveChat({ mode = 'aspect' }: ProactiveChatProps) {
 
   const handleSend = async (messageText?: string) => {
     const textToSend = messageText || input;
-    if (!textToSend.trim()) return;
+    if (!configured || isTyping || isLoadingHistory || !textToSend.trim()) return;
 
     const userMessage: ProactiveMessage = {
       id: `user-${Date.now()}`,
@@ -626,7 +628,8 @@ export function ProactiveChat({ mode = 'aspect' }: ProactiveChatProps) {
         "flex-shrink-0 px-6 py-3 flex gap-2 overflow-x-auto scrollbar-hide border-t",
         theme === 'light' ? "border-violet-100" : "border-white/5"
       )}>
-        {quickActions.slice(0, 4).map((action) => (
+        {configured===false && <div className="text-sm text-muted-foreground">Chat isn’t configured. <a className="underline" href={'/journal.html?theme='+theme+'#note'}>Write or dictate in your journal</a></div>}
+        {configured && quickActions.slice(0, 4).map((action) => (
           <Button
             key={action.id}
             variant="ghost"
@@ -652,10 +655,11 @@ export function ProactiveChat({ mode = 'aspect' }: ProactiveChatProps) {
       )}>
         <div className="relative flex items-center">
           <Input
+            disabled={!configured}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder={mode === 'global' 
+            placeholder={!configured ? "Chat unavailable" : mode === 'global' 
               ? "Ask me anything..." 
               : `Ask about ${currentAspectConfig?.name.toLowerCase()}...`}
             className={cn(
@@ -673,7 +677,7 @@ export function ProactiveChat({ mode = 'aspect' }: ProactiveChatProps) {
                 ? `linear-gradient(135deg, ${currentAspectConfig?.color}, ${currentAspectConfig?.color}80)`
                 : undefined
             }}
-            disabled={!input.trim()}
+            disabled={!configured || isTyping || isLoadingHistory || !input.trim()}
             onClick={() => handleSend()}
           >
             <Send className="h-4 w-4" />
