@@ -7,10 +7,9 @@ import type {
   TrainingResource,
   WorkoutExercise,
   TrainingType,
-  BodyPart,
   WeeklyWorkoutSummary,
 } from '@/types/database';
-import { startOfWeek, endOfWeek, format, eachDayOfInterval, isSameDay } from 'date-fns';
+import { parseISO, startOfWeek, endOfWeek, format, eachDayOfInterval, isSameDay } from 'date-fns';
 
 // Training Logs Hook
 export function useTrainingLogs(options?: {
@@ -22,18 +21,16 @@ export function useTrainingLogs(options?: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const from=options?.startDate && format(options.startDate,'yyyy-MM-dd');
+  const until=options?.endDate && format(options.endDate,'yyyy-MM-dd');
   const fetchLogs = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
       const params = new URLSearchParams();
-      if (options?.startDate) {
-        params.set('startDate', format(options.startDate, 'yyyy-MM-dd'));
-      }
-      if (options?.endDate) {
-        params.set('endDate', format(options.endDate, 'yyyy-MM-dd'));
-      }
+      if (from) params.set('startDate',from);
+      if (until) params.set('endDate',until);
       if (options?.type) {
         params.set('type', options.type);
       }
@@ -51,7 +48,7 @@ export function useTrainingLogs(options?: {
     } finally {
       setLoading(false);
     }
-  }, [options?.startDate, options?.endDate, options?.type]);
+  }, [from, until, options?.type]);
 
   useEffect(() => {
     fetchLogs();
@@ -132,19 +129,22 @@ export function useWeeklyWorkoutSummary(weekStart?: Date) {
 
   const start = weekStart || startOfWeek(new Date(), { weekStartsOn: 1 });
   const end = endOfWeek(start, { weekStartsOn: 1 });
+  const startDate=format(start,'yyyy-MM-dd'),endDate=format(end,'yyyy-MM-dd');
 
   useEffect(() => {
+    let sequence=0;
     const fetchSummary = async () => {
+      const id=++sequence;
       try {
         setLoading(true);
         const params = new URLSearchParams({
-          startDate: format(start, 'yyyy-MM-dd'),
-          endDate: format(end, 'yyyy-MM-dd'),
+          startDate,endDate,
         });
 
         const response = await fetch(`/api/training/logs?${params.toString()}`);
         const data = await response.json();
 
+        if (id!==sequence)return;
         if (response.ok && data.logs) {
           // Group logs by day of week
           const summaryMap = new Map<number, WeeklyWorkoutSummary>();
@@ -161,7 +161,7 @@ export function useWeeklyWorkoutSummary(weekStart?: Date) {
 
           // Aggregate workout data
           data.logs.forEach((log: TrainingLog) => {
-            const date = new Date(log.workout_date);
+            const date = parseISO(log.workout_date);
             const dayOfWeek = date.getDay(); // 0 = Sunday
             const existing = summaryMap.get(dayOfWeek)!;
             
@@ -177,8 +177,9 @@ export function useWeeklyWorkoutSummary(weekStart?: Date) {
           });
 
           setSummary(summaryMap);
-        }
+        }else setSummary(new Map());
       } catch (err) {
+        if(id===sequence)setSummary(new Map());
         console.error('Error fetching weekly summary:', err);
       } finally {
         setLoading(false);
@@ -186,7 +187,9 @@ export function useWeeklyWorkoutSummary(weekStart?: Date) {
     };
 
     fetchSummary();
-  }, [start.toISOString()]);
+    window.addEventListener('youmaxing:workout',fetchSummary);
+    return ()=>{sequence++;window.removeEventListener('youmaxing:workout',fetchSummary)};
+  }, [startDate,endDate]);
 
   // Get week days with their workout status
   const weekDays = eachDayOfInterval({ start, end }).map(date => {
@@ -239,18 +242,16 @@ export function useSleepLogs(options?: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const from=options?.startDate && format(options.startDate,'yyyy-MM-dd');
+  const until=options?.endDate && format(options.endDate,'yyyy-MM-dd');
   const fetchLogs = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
       const params = new URLSearchParams();
-      if (options?.startDate) {
-        params.set('startDate', format(options.startDate, 'yyyy-MM-dd'));
-      }
-      if (options?.endDate) {
-        params.set('endDate', format(options.endDate, 'yyyy-MM-dd'));
-      }
+      if (from) params.set('startDate',from);
+      if (until) params.set('endDate',until);
       if (options?.limit) {
         params.set('limit', options.limit.toString());
       }
@@ -269,7 +270,7 @@ export function useSleepLogs(options?: {
     } finally {
       setLoading(false);
     }
-  }, [options?.startDate, options?.endDate, options?.limit]);
+  }, [from, until, options?.limit]);
 
   useEffect(() => {
     fetchLogs();

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const html = readFileSync('public/journal.html','utf8');
 const dir = mkdtempSync(join(tmpdir(),'daybook-'));
 try {
-  for (const width of [360, 1280]) {
+  for (const width of [320, 360, 390, 1280]) {
     const path = join(dir,'test.html');
     const probe = `<script>
       (async()=>{
@@ -19,6 +19,9 @@ try {
         const ok=(test,msg)=>{if(!test)throw Error(msg)};
         ok(!el('body').hidden,'initialization');
         ok(doc.documentElement.scrollWidth<=frame.clientWidth,'overflow');
+        el('keyboard').click();
+        ok(doc.activeElement===el('note'),'keyboard focus');
+        ok(el('speech').textContent.includes('microphone'),'keyboard hint');
         el('note').value='2.5 litres water. 8,200 steps. Tomorrow: read.';
         el('extract').click();
         ok(el('steps').value==='8200','steps');

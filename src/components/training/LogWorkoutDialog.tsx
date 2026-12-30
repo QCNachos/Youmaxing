@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -18,13 +17,10 @@ import {
   Zap,
   Target,
   Flame,
-  Timer,
   Route,
-  Activity,
-  Trash2,
 } from 'lucide-react';
-import type { TrainingLog, TrainingType, TrainingIntensity, BodyPart, WorkoutExercise } from '@/types/database';
-import { format } from 'date-fns';
+import type { TrainingLog, TrainingType, TrainingIntensity, BodyPart } from '@/types/database';
+import { format, parseISO } from 'date-fns';
 
 const TRAINING_TYPES: { value: TrainingType; label: string; icon: import('lucide-react').LucideIcon; color: string }[] = [
   { value: 'cardio', label: 'Cardio', icon: Heart, color: '#EF4444' },
@@ -74,6 +70,7 @@ interface LogWorkoutDialogProps {
     workout_date: string;
     exercises: ExerciseInput[];
   }) => Promise<void>;
+  selectedDate?: Date | null;
   editingLog?: TrainingLog | null;
   distanceUnit?: 'km' | 'miles';
 }
@@ -83,6 +80,7 @@ export function LogWorkoutDialog({
   onOpenChange,
   onSave,
   editingLog,
+  selectedDate,
   distanceUnit = 'km',
 }: LogWorkoutDialogProps) {
   const { theme } = useAppStore();
@@ -125,7 +123,7 @@ export function LogWorkoutDialog({
         setIntensity(editingLog.intensity);
         setNotes(editingLog.notes || '');
         setBodyParts(editingLog.body_parts || []);
-        setWorkoutDate(new Date(editingLog.workout_date));
+        setWorkoutDate(parseISO(editingLog.workout_date));
         setDistance(editingLog.distance_km);
         setCalories(editingLog.calories_burned);
         setHeartRateAvg(editingLog.heart_rate_avg);
@@ -138,9 +136,10 @@ export function LogWorkoutDialog({
         })) || []);
       } else {
         resetForm();
+        if(selectedDate)setWorkoutDate(selectedDate);
       }
     }
-  }, [open, editingLog]);
+  }, [open, editingLog, selectedDate]);
 
   const resetForm = () => {
     setTitle('');
@@ -216,7 +215,7 @@ export function LogWorkoutDialog({
       onOpenChange(false);
       resetForm();
     } catch (error) {
-      console.error('Error saving workout:', error);
+      alert(error instanceof Error ? error.message : 'Could not save this workout.');
     } finally {
       setSaving(false);
     }
@@ -365,7 +364,7 @@ export function LogWorkoutDialog({
                   {distance && (durationMin > 0 || durationSec > 0) && (
                     <div className="flex items-center gap-3 text-xs">
                       <span className={cn(theme === 'light' ? "text-slate-600" : "text-white/70")}>
-                        {formatPaceFromSeconds(distance, (durationMin * 60) + durationSec, distanceUnit)} /{distanceUnit}
+                        {formatPaceFromSeconds(distance, (durationMin * 60) + durationSec)} /{distanceUnit}
                       </span>
                       <span className={cn(theme === 'light' ? "text-slate-600" : "text-white/70")}>
                         {formatSpeedFromSeconds(distance, (durationMin * 60) + durationSec, distanceUnit)}
@@ -532,11 +531,11 @@ export function LogWorkoutDialog({
 }
 
 // Helper functions for pace/speed calculation using seconds
-function formatPaceFromSeconds(distance: number, durationSeconds: number, unit: 'km' | 'miles'): string {
+function formatPaceFromSeconds(distance: number, durationSeconds: number): string {
   if (!distance || distance <= 0 || !durationSeconds || durationSeconds <= 0) return '--:--';
   
   // Pace in seconds per unit distance
-  const paceSeconds = durationSeconds / distance;
+  const paceSeconds = Math.round(durationSeconds / distance);
   const mins = Math.floor(paceSeconds / 60);
   const secs = Math.round(paceSeconds % 60);
   

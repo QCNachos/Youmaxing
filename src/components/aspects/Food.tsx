@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { AspectLayout, EmptyState } from './AspectLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { useAppStore } from '@/lib/store';
-import { useChatStore } from '@/lib/chat/store';
-import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/useAuth';
+import { createClient } from '@/lib/supabase/client';
 import { 
   Utensils, 
   Coffee,
@@ -35,117 +35,14 @@ import {
   Zap,
   Package,
   ShoppingCart,
-  Calendar,
   ChefHat,
   Search,
-  Heart,
 } from 'lucide-react';
 import type { Meal, FoodAnalysisResult, Supplement, SupplementType } from '@/types/database';
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay } from 'date-fns';
 import { WeightHeightTracker } from '@/components/WeightHeightTracker';
 import { useRecipes, type Recipe, type RecipeInsert } from '@/hooks/useRecipes';
 import { RecipeCard, AddRecipeDialog, WeeklyMealPlan, GroceryList, InventoryManager } from '@/components/food';
-
-// Mock data for development
-const mockMeals: Meal[] = [
-  {
-    id: '1',
-    user_id: '1',
-    name: 'Avocado Toast with Eggs',
-    type: 'breakfast',
-    calories: 450,
-    protein: 22,
-    carbs: 35,
-    fat: 25,
-    fiber: 8,
-    sugar: 3,
-    sodium: 480,
-    serving_size: '1 plate',
-    image_url: null,
-    ai_analyzed: true,
-    ai_confidence: 0.89,
-    ingredients: [
-      { name: 'Sourdough bread', quantity: 2, unit: 'slices' },
-      { name: 'Avocado', quantity: 0.5, unit: 'whole' },
-      { name: 'Eggs', quantity: 2, unit: 'large' },
-    ],
-    source: 'image',
-    notes: null,
-    logged_at: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    user_id: '1',
-    name: 'Grilled Chicken Salad',
-    type: 'lunch',
-    calories: 520,
-    protein: 42,
-    carbs: 18,
-    fat: 28,
-    fiber: 6,
-    sugar: 8,
-    sodium: 680,
-    serving_size: '1 bowl',
-    image_url: null,
-    ai_analyzed: true,
-    ai_confidence: 0.85,
-    ingredients: [
-      { name: 'Chicken breast', quantity: 6, unit: 'oz' },
-      { name: 'Mixed greens', quantity: 3, unit: 'cups' },
-      { name: 'Olive oil dressing', quantity: 2, unit: 'tbsp' },
-    ],
-    source: 'voice',
-    notes: 'Extra dressing',
-    logged_at: new Date().toISOString(),
-    created_at: new Date().toISOString(),
-  },
-];
-
-const mockSupplements: Supplement[] = [
-  {
-    id: '1',
-    user_id: '1',
-    name: 'Whey Protein Isolate',
-    brand: 'Optimum Nutrition',
-    type: 'protein',
-    serving_size: '1 scoop (30g)',
-    servings_per_container: 74,
-    nutrition_per_serving: { calories: 120, protein: 24, carbs: 3, fat: 1 },
-    notes: null,
-    image_url: null,
-    is_active: true,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    user_id: '1',
-    name: 'Creatine Monohydrate',
-    brand: 'Thorne',
-    type: 'creatine',
-    serving_size: '5g',
-    servings_per_container: 90,
-    nutrition_per_serving: { creatine: 5 },
-    notes: 'Take daily',
-    image_url: null,
-    is_active: true,
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    user_id: '1',
-    name: 'Vitamin D3',
-    brand: 'NOW Foods',
-    type: 'vitamin',
-    serving_size: '1 softgel',
-    servings_per_container: 360,
-    nutrition_per_serving: { vitamin_d: 5000 },
-    notes: 'Morning with fat',
-    image_url: null,
-    is_active: true,
-    created_at: new Date().toISOString(),
-  },
-];
 
 const mealTypeConfig = {
   breakfast: { icon: Coffee, color: '#F59E0B', label: 'Breakfast' },
@@ -166,34 +63,88 @@ const supplementTypeConfig: Record<SupplementType, { icon: typeof Pill; color: s
   other: { icon: Pill, color: '#6B7280', label: 'Other' },
 };
 
-const quickMeals = [
-  { name: 'Oatmeal with Fruits', type: 'breakfast', calories: 350, protein: 12, carbs: 58, fat: 8 },
-  { name: 'Caesar Salad', type: 'lunch', calories: 400, protein: 18, carbs: 22, fat: 28 },
-  { name: 'Grilled Salmon', type: 'dinner', calories: 600, protein: 48, carbs: 12, fat: 38 },
-  { name: 'Protein Shake', type: 'snack', calories: 200, protein: 24, carbs: 8, fat: 3 },
-  { name: 'Greek Yogurt Bowl', type: 'snack', calories: 250, protein: 20, carbs: 28, fat: 6 },
-  { name: 'Chicken Rice Bowl', type: 'lunch', calories: 550, protein: 38, carbs: 52, fat: 18 },
-];
 
 type InputMode = 'smart' | 'camera' | 'voice' | 'barcode' | 'manual';
 type StatsView = 'today' | 'week';
 
 export function Food() {
-  const { addMessage } = useChatStore();
-  const [meals, setMeals] = useState<Meal[]>(mockMeals);
-  const [supplements] = useState<Supplement[]>(mockSupplements);
+
+  const theme=useAppStore(s=>s.theme);
+  const {user}=useAuth();
+  const owner=user?.id;
+  const [meals,setMeals]=useState<Meal[]>([]);
+  const [supplements,setSupplements]=useState<Supplement[]>([]);
+  const [saving,setSaving]=useState(false);
+  const [issue,setIssue]=useState('');
+  const [loadError,setLoadError]=useState('');
+  const [supp,setSupp]=useState({name:'',brand:'',type:'other'});
+  const [day,setDay]=useState(()=>format(new Date(),'yyyy-MM-dd'));
+  useEffect(()=>{
+    const tick=()=>setDay(format(new Date(),'yyyy-MM-dd'));
+    const timer=window.setInterval(tick,30000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  useEffect(()=>{
+    if(!owner)return;
+    const db=createClient();
+    let cancelled=false;
+    let sequence=0;
+    async function load(userId:string){
+      const token=++sequence;
+      const monday=startOfWeek(new Date(),{weekStartsOn:1}).toISOString();
+      const [foods,items]=await Promise.all([
+        db.from('meals').select('*').eq('user_id',userId).gte('logged_at',monday).order('logged_at',{ascending:false}),
+        db.from('supplements').select('*').eq('user_id',userId).order('name')
+      ]);
+      if(cancelled || token!==sequence)return;
+      setLoadError(foods.error?'Meal history unavailable.':items.error?'Supplement list unavailable.':'');
+      if(foods.data)setMeals(foods.data);
+      if(items.data)setSupplements(items.data);
+    }
+    const refresh=()=>load(owner!);
+    refresh();window.addEventListener('focus',refresh);
+    window.addEventListener('youmaxing:food',refresh);
+    return ()=>{cancelled=true;window.removeEventListener('focus',refresh);window.removeEventListener('youmaxing:food',refresh)};
+  },[owner,day]);
+
+  async function saveMeal(meal:Meal){
+    if(!owner||saving)return;
+    setSaving(true);setIssue('');
+    try {
+      const {error}=await createClient().from('meals').insert({
+        user_id:owner,name:meal.name.trim(),type:meal.type,calories:meal.calories,
+        protein:meal.protein,carbs:meal.carbs,fat:meal.fat,fiber:meal.fiber,sugar:meal.sugar,
+        ai_analyzed:meal.ai_analyzed,ai_confidence:meal.ai_confidence,ingredients:meal.ingredients,
+        source:meal.source,notes:meal.notes,logged_at:meal.logged_at
+      }).select('id').single();
+      if(error)throw error;
+      window.dispatchEvent(new Event('youmaxing:food'));
+      resetAddMealState();
+    }catch{setIssue('Meal not saved. Check the connection and try again.')}
+    finally{setSaving(false)}
+  }
+
+  async function addSupplement(){
+    if(!owner||saving||!supp.name.trim())return;
+    setSaving(true);setIssue('');
+    try{
+      const {error}=await createClient().from('supplements').insert({
+        user_id:owner,name:supp.name.trim(),brand:supp.brand.trim()||null,type:supp.type
+      }).select('id').single();
+      if(error)throw error;
+      window.dispatchEvent(new Event('youmaxing:food'));
+      setSupp({name:'',brand:'',type:'other'});setIsAddingSupplement(false);
+    }catch{setIssue('Supplement not saved. Please retry.')}
+    finally{setSaving(false)}
+  }
+
   const [isAddingMeal, setIsAddingMeal] = useState(false);
   const [isAddingSupplement, setIsAddingSupplement] = useState(false);
-  const [inputMode, setInputMode] = useState<InputMode>('smart');
+  const [inputMode, setInputMode] = useState<InputMode>('manual');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<FoodAnalysisResult | null>(null);
   const [smartInput, setSmartInput] = useState('');
-  
-  // Hydration in ml (default 250ml per tap)
-  const [waterMl, setWaterMl] = useState(1500);
-  const targetWaterMl = 2000;
-  const waterPerTap = 250;
   
   // Stats view toggle
   const [statsView, setStatsView] = useState<StatsView>('today');
@@ -211,7 +162,7 @@ export function Food() {
   const [isAddingRecipe, setIsAddingRecipe] = useState(false);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [recipeSearch, setRecipeSearch] = useState('');
-  const [selectedRecipeIds, setSelectedRecipeIds] = useState<string[]>([]);
+  const [selectedRecipeIds] = useState<string[]>([]);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -241,15 +192,15 @@ export function Food() {
   const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
   const daysWithData = weekDays.filter(day => 
     meals.some(m => isSameDay(new Date(m.logged_at), day))
-  ).length || 1;
+  ).length;
   
   const weeklyCaloriesAvg = Math.round(
     meals.filter(m => new Date(m.logged_at) >= weekStart && new Date(m.logged_at) <= weekEnd)
-      .reduce((sum, meal) => sum + (meal.calories || 0), 0) / daysWithData
+      .reduce((sum, meal) => sum + (meal.calories || 0), 0) / Math.max(daysWithData,1)
   );
   const weeklyProteinAvg = Math.round(
     meals.filter(m => new Date(m.logged_at) >= weekStart && new Date(m.logged_at) <= weekEnd)
-      .reduce((sum, meal) => sum + (meal.protein || 0), 0) / daysWithData
+      .reduce((sum, meal) => sum + (meal.protein || 0), 0) / Math.max(daysWithData,1)
   );
   
   const targetCalories = 2000;
@@ -259,26 +210,17 @@ export function Food() {
 
   // Dynamic stats based on view
   const stats = statsView === 'today' ? [
-    { label: 'Calories', value: `${totalCalories}`, trend: totalCalories <= targetCalories ? 'up' as const : 'down' as const },
+    { label: 'Calories', value: `${totalCalories}` },
     { label: 'Protein', value: `${totalProtein}g` },
     { label: 'Meals', value: todayMeals.length },
-    { label: 'Hydration', value: `${waterMl}ml`, trend: waterMl >= targetWaterMl * 0.75 ? 'up' as const : undefined },
+    { label: 'Carbs', value: totalCarbs+'g' },
   ] : [
-    { label: 'Avg Calories', value: `${weeklyCaloriesAvg}`, trend: weeklyCaloriesAvg <= targetCalories ? 'up' as const : 'down' as const },
+    { label: 'Avg Calories', value: `${weeklyCaloriesAvg}` },
     { label: 'Avg Protein', value: `${weeklyProteinAvg}g` },
     { label: 'Days Logged', value: daysWithData },
     { label: 'Recipes', value: recipes.length },
   ];
 
-  // Order supplement via AI chat
-  const handleOrderSupplement = (supplement: Supplement) => {
-    const prompt = `I need to order ${supplement.name}${supplement.brand ? ` from ${supplement.brand}` : ''}. Can you help me find the best deals and where to buy it?`;
-    addMessage({
-      role: 'user',
-      content: prompt,
-      aspectId: 'food',
-    });
-  };
 
   // Barcode lookup
   const lookupBarcode = async () => {
@@ -430,12 +372,10 @@ export function Food() {
   };
 
   // Add meal from analysis
-  const addMealFromAnalysis = useCallback(() => {
+  const addMealFromAnalysis = () => {
     if (!analysisResult) return;
 
     const meal: Meal = {
-      id: Date.now().toString(),
-      user_id: '1',
       name: analysisResult.foods.map((f: any) => f.name).join(', '),
       type: analysisResult.meal_type_guess || newMeal.type,
       calories: analysisResult.total_calories,
@@ -461,22 +401,19 @@ export function Food() {
       created_at: new Date().toISOString(),
     };
 
-    setMeals([meal, ...meals]);
-    resetAddMealState();
-  }, [analysisResult, inputMode, meals, newMeal.notes, newMeal.type]);
+    return saveMeal(meal);
+  };
 
   const resetAddMealState = () => {
     setIsAddingMeal(false);
     setAnalysisResult(null);
     setSmartInput('');
     setNewMeal({ name: '', type: 'lunch', calories: 0, protein: 0, carbs: 0, fat: 0, notes: '' });
-    setInputMode('smart');
+    setInputMode('manual');
   };
 
   const addManualMeal = () => {
     const meal: Meal = {
-      id: Date.now().toString(),
-      user_id: '1',
       name: newMeal.name,
       type: newMeal.type,
       calories: newMeal.calories,
@@ -496,8 +433,7 @@ export function Food() {
       logged_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
     };
-    setMeals([meal, ...meals]);
-    resetAddMealState();
+    return saveMeal(meal);
   };
 
   // Recipe handlers
@@ -524,11 +460,13 @@ export function Food() {
 
   return (
     <AspectLayout
+      hideHeader
       aspectId="food"
       stats={stats}
       onAddNew={() => setIsAddingMeal(true)}
       addNewLabel="Log Meal"
     >
+      {loadError && <p role="alert">{loadError}</p>}
       {/* Stats View Toggle */}
       <div className="flex justify-end -mt-2 mb-4">
         <div className="inline-flex rounded-lg border p-1">
@@ -552,7 +490,7 @@ export function Food() {
       </div>
 
       <Tabs defaultValue="today" className="w-full">
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="flex w-full justify-start overflow-x-auto">
           <TabsTrigger value="today">Today</TabsTrigger>
           <TabsTrigger value="menu">Weekly Menu</TabsTrigger>
           <TabsTrigger value="recipes">Recipes</TabsTrigger>
@@ -569,7 +507,7 @@ export function Food() {
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium flex items-center gap-2">
                   <Flame className="h-4 w-4 text-orange-500" />
-                  Calories Today
+                  Calories today · example target
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {totalCalories} / {targetCalories}
@@ -583,7 +521,7 @@ export function Food() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Macros Today</CardTitle>
+                <CardTitle className="text-sm">Macros today · example targets</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
@@ -612,28 +550,8 @@ export function Food() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-2xl font-bold">{waterMl}ml</span>
-                  <span className="text-sm text-muted-foreground">/ {targetWaterMl}ml</span>
-                </div>
-                <Progress value={(waterMl / targetWaterMl) * 100} className="h-2 mb-3" />
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setWaterMl(Math.max(0, waterMl - waterPerTap))}
-                    disabled={waterMl <= 0}
-                  >
-                    -{waterPerTap}ml
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="flex-1 bg-blue-500 hover:bg-blue-600"
-                    onClick={() => setWaterMl(waterMl + waterPerTap)}
-                  >
-                    +{waterPerTap}ml
-                  </Button>
-                </div>
+                <p className="mb-3 text-sm text-muted-foreground">Use the journal for your daily water total.</p>
+                <Button asChild variant="outline"><a href={'/journal.html?theme='+theme+'#water'}>Log water</a></Button>
               </CardContent>
             </Card>
           </div>
@@ -641,10 +559,10 @@ export function Food() {
           {/* Smart Input Bar */}
           <Card className="mb-6 border-2 border-dashed border-primary/20 bg-gradient-to-r from-violet-500/5 to-pink-500/5">
             <CardContent className="p-4">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Sparkles className="h-5 w-5 text-violet-500" />
-                <span className="text-sm font-medium flex-1">Quick log with AI</span>
-                <div className="flex gap-2">
+                <span className="text-sm font-medium flex-1">Optional AI tools · provider required</span>
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -687,7 +605,7 @@ export function Food() {
           ) : (
             <div className="space-y-4">
               {todayMeals.map((meal: any) => {
-                const config = mealTypeConfig[meal.type as keyof typeof mealTypeConfig];
+                const config = mealTypeConfig[meal.type as keyof typeof mealTypeConfig] || mealTypeConfig.snack;
                 const Icon = config.icon;
                 return (
                   <Card key={meal.id} className="hover:border-primary/50 transition-colors">
@@ -821,7 +739,7 @@ export function Food() {
           
           <div className="space-y-4">
             {supplements.map((supplement: any) => {
-              const config = supplementTypeConfig[supplement.type as keyof typeof supplementTypeConfig];
+              const config = supplementTypeConfig[supplement.type as keyof typeof supplementTypeConfig] || supplementTypeConfig.other;
               const Icon = config.icon;
               return (
                 <Card key={supplement.id} className="hover:border-primary/50 transition-colors">
@@ -847,23 +765,7 @@ export function Food() {
                           <p className="text-xs text-muted-foreground mt-1">{supplement.serving_size}</p>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs">
-                          0 today
-                        </Badge>
-                        <Button size="sm" variant="ghost">
-                          <Check className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          onClick={() => handleOrderSupplement(supplement)}
-                          className="gap-1"
-                        >
-                          <ShoppingCart className="h-3 w-3" />
-                          Order
-                        </Button>
-                      </div>
+                      <a className="text-xs underline" href={'/journal.html?theme='+theme+'#habits'}>Daily habits</a>
                     </div>
                   </CardContent>
                 </Card>
@@ -875,7 +777,7 @@ export function Food() {
             <EmptyState
               icon={Pill}
               title="No supplements tracked"
-              description="Add your supplements to track daily intake."
+              description="Save your list here. Track daily intake in Journal habits."
               actionLabel="Add Supplement"
               onAction={() => setIsAddingSupplement(true)}
             />
@@ -891,15 +793,16 @@ export function Food() {
       {/* Add Meal Dialog */}
       <Dialog open={isAddingMeal} onOpenChange={(open) => !open && resetAddMealState()}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          {issue && <p role="alert">{issue}</p>}
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-violet-500" />
-              Log Meal with AI
+              Log Meal
             </DialogTitle>
           </DialogHeader>
 
           {/* Input Mode Selector */}
-          <div className="grid grid-cols-5 gap-2 py-4">
+          <div className="flex overflow-x-auto gap-2 py-4">
             {[
               { mode: 'smart' as InputMode, icon: Sparkles, label: 'Smart' },
               { mode: 'camera' as InputMode, icon: Camera, label: 'Photo' },
@@ -1099,7 +1002,7 @@ export function Food() {
             <Button
               className="w-full bg-gradient-to-r from-violet-600 to-pink-600"
                 onClick={addManualMeal}
-              disabled={!newMeal.name.trim()}
+              disabled={saving||!owner||!newMeal.name.trim()}
             >
               <Plus className="h-4 w-4 mr-2" />
               Log Meal
@@ -1152,7 +1055,7 @@ export function Food() {
                   <X className="h-4 w-4 mr-2" />
                   Adjust
                 </Button>
-                <Button className="flex-1 bg-gradient-to-r from-violet-600 to-pink-600" onClick={addMealFromAnalysis}>
+                <Button className="flex-1 bg-gradient-to-r from-violet-600 to-pink-600" disabled={saving||!owner} onClick={addMealFromAnalysis}>
                   <Check className="h-4 w-4 mr-2" />
                   Log Meal
                 </Button>
@@ -1165,28 +1068,30 @@ export function Food() {
       {/* Add Supplement Dialog */}
       <Dialog open={isAddingSupplement} onOpenChange={setIsAddingSupplement}>
         <DialogContent className="sm:max-w-md">
+          {issue && <p role="alert">{issue}</p>}
           <DialogHeader>
             <DialogTitle>Add Supplement</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>Supplement Name</Label>
-              <Input placeholder="e.g., Whey Protein" />
+              <Input value={supp.name} onChange={e=>setSupp({...supp,name:e.target.value})} placeholder="e.g., Whey Protein" />
             </div>
             <div className="space-y-2">
               <Label>Brand (optional)</Label>
-              <Input placeholder="e.g., Optimum Nutrition" />
+              <Input value={supp.brand} onChange={e=>setSupp({...supp,brand:e.target.value})} placeholder="e.g., Optimum Nutrition" />
             </div>
             <div className="space-y-2">
               <Label>Type</Label>
               <div className="grid grid-cols-3 gap-2">
-                {Object.entries(supplementTypeConfig).slice(0, 6).map(([type, config]) => {
+                {Object.entries(supplementTypeConfig).map(([type, config]) => {
                   const Icon = config.icon;
                   return (
                     <Button
                       key={type}
                       type="button"
-                      variant="outline"
+                      onClick={()=>setSupp({...supp,type})}
+                      variant={supp.type===type?'default':'outline'}
                       className="flex flex-col h-auto py-2"
                     >
                       <Icon className="h-4 w-4 mb-1" style={{ color: config.color }} />
@@ -1198,7 +1103,7 @@ export function Food() {
             </div>
             <Button
               className="w-full bg-gradient-to-r from-violet-600 to-pink-600"
-              onClick={() => setIsAddingSupplement(false)}
+              disabled={!owner||saving||!supp.name.trim()} onClick={addSupplement}
             >
               <Plus className="h-4 w-4 mr-2" />
               Add Supplement

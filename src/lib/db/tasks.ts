@@ -1,15 +1,12 @@
 import { createClient } from '@/lib/supabase/client';
 import type { Database } from '@/types/database';
 
-type DailyTask = Database['public']['Tables']['daily_tasks']['Row'];
 type DailyTaskInsert = Database['public']['Tables']['daily_tasks']['Insert'];
 type DailyTaskUpdate = Database['public']['Tables']['daily_tasks']['Update'];
 
-type WeeklyObjective = Database['public']['Tables']['weekly_objectives']['Row'];
 type WeeklyObjectiveInsert = Database['public']['Tables']['weekly_objectives']['Insert'];
 type WeeklyObjectiveUpdate = Database['public']['Tables']['weekly_objectives']['Update'];
 
-type MonthlyObjective = Database['public']['Tables']['monthly_objectives']['Row'];
 type MonthlyObjectiveInsert = Database['public']['Tables']['monthly_objectives']['Insert'];
 type MonthlyObjectiveUpdate = Database['public']['Tables']['monthly_objectives']['Update'];
 
@@ -226,17 +223,16 @@ export async function deleteMonthlyObjective(id: string) {
 // =====================================================
 
 export function getWeekStart(date: Date): string {
-  const day = date.getDay();
-  const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-  const monday = new Date(date.setDate(diff));
-  return monday.toISOString().split('T')[0];
+  const monday = new Date(date);
+  monday.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return formatDateForDB(monday);
 }
 
 export function getMonthStart(date: Date): string {
-  return new Date(date.getFullYear(), date.getMonth(), 1).toISOString().split('T')[0];
+  return formatDateForDB(new Date(date.getFullYear(), date.getMonth(), 1));
 }
 
 export function formatDateForDB(date: Date): string {
-  return date.toISOString().split('T')[0];
+  return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 }
 

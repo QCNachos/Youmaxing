@@ -43,6 +43,7 @@ export function useTasksAndObjectives(date: Date) {
   useEffect(() => {
     if (!user) return;
 
+    let cancelled = false;
     const fetchData = async () => {
       setLoading(true);
       setError(null);
@@ -53,23 +54,27 @@ export function useTasksAndObjectives(date: Date) {
           getMonthlyObjectives(user.id, targetMonth),
         ]);
 
+        if (cancelled) return;
         setTasks(dailyTasksData || []);
         setWeeklyObjectives(weeklyObjectivesData || []);
         setMonthlyObjectives(monthlyObjectivesData || []);
       } catch (err) {
+        if (cancelled) return;
+        setTasks([]); setWeeklyObjectives([]); setMonthlyObjectives([]);
         console.error('Error fetching tasks and objectives:', err);
         setError('Failed to load tasks and objectives');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
+    return () => { cancelled = true; };
   }, [user, targetDate, targetWeekStart, targetMonth]);
 
   // Daily Tasks CRUD
   const addTask = async (taskData: Omit<DailyTaskInsert, 'user_id' | 'target_date'>) => {
-    if (!user) return;
+    if (!user) throw new Error('Sign in to save changes');
 
     try {
       const newTask = await createDailyTask({
@@ -77,7 +82,8 @@ export function useTasksAndObjectives(date: Date) {
         user_id: user.id,
         target_date: targetDate,
       });
-      setTasks([...tasks, newTask]);
+      setTasks(rows => [...rows, newTask]);
+      window.dispatchEvent(new Event('youmaxing:tasks'));
       return newTask;
     } catch (err) {
       console.error('Error creating task:', err);
@@ -89,7 +95,8 @@ export function useTasksAndObjectives(date: Date) {
   const editTask = async (id: string, updates: Partial<DailyTask>) => {
     try {
       const updatedTask = await updateDailyTask(id, updates);
-      setTasks(tasks.map(t => (t.id === id ? updatedTask : t)));
+      setTasks(rows=>rows.map(t => (t.id === id ? updatedTask : t)));
+      window.dispatchEvent(new Event('youmaxing:tasks'));
       return updatedTask;
     } catch (err) {
       console.error('Error updating task:', err);
@@ -101,7 +108,8 @@ export function useTasksAndObjectives(date: Date) {
   const removeTask = async (id: string) => {
     try {
       await deleteDailyTask(id);
-      setTasks(tasks.filter(t => t.id !== id));
+      setTasks(rows=>rows.filter(t => t.id !== id));
+      window.dispatchEvent(new Event('youmaxing:tasks'));
     } catch (err) {
       console.error('Error deleting task:', err);
       setError('Failed to delete task');
@@ -115,7 +123,8 @@ export function useTasksAndObjectives(date: Date) {
 
     try {
       const updatedTask = await toggleTaskStatus(id, task.status);
-      setTasks(tasks.map(t => (t.id === id ? updatedTask : t)));
+      setTasks(rows=>rows.map(t => (t.id === id ? updatedTask : t)));
+      window.dispatchEvent(new Event('youmaxing:tasks'));
       return updatedTask;
     } catch (err) {
       console.error('Error toggling task:', err);
@@ -126,7 +135,7 @@ export function useTasksAndObjectives(date: Date) {
 
   // Weekly Objectives CRUD
   const addWeeklyObjective = async (objectiveData: Omit<WeeklyObjectiveInsert, 'user_id' | 'target_week_start'>) => {
-    if (!user) return;
+    if (!user) throw new Error('Sign in to save changes');
 
     try {
       const newObjective = await createWeeklyObjective({
@@ -168,7 +177,7 @@ export function useTasksAndObjectives(date: Date) {
 
   // Monthly Objectives CRUD
   const addMonthlyObjective = async (objectiveData: Omit<MonthlyObjectiveInsert, 'user_id' | 'target_month'>) => {
-    if (!user) return;
+    if (!user) throw new Error('Sign in to save changes');
 
     try {
       const newObjective = await createMonthlyObjective({

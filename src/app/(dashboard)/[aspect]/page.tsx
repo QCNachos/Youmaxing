@@ -1,10 +1,12 @@
 'use client';
+import dynamic from 'next/dynamic';
 
+import { parseISO } from 'date-fns';
 import { useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { aspects } from '@/lib/aspects';
-import { ProactiveChat } from '@/components/ProactiveChat';
+const ProactiveChat = dynamic(() => import('@/components/ProactiveChat').then(m=>m.ProactiveChat));
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,9 +24,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { 
-  trainingStats,
-  todaysWorkoutPlan,
-  workoutsThisWeek,
   financeStats,
   savingsGoals,
   recentTransactions,
@@ -33,10 +32,10 @@ import {
 } from '@/lib/miniAppData';
 import { useTrips, useBucketList, useVisitedPlaces } from '@/hooks/useTravel';
 import { FolderBrowser, businessFolders } from '@/components/FolderBrowser';
-import { TV } from '@/components/aspects/Films';
-import { Food } from '@/components/aspects/Food';
-import { Training } from '@/components/aspects/Training';
-import dynamic from 'next/dynamic';
+const TV = dynamic(()=>import('@/components/aspects/Films').then(m=>m.TV));
+const Food = dynamic(()=>import('@/components/aspects/Food').then(m=>m.Food));
+const Training = dynamic(()=>import('@/components/aspects/Training').then(m=>m.Training));
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // Load map dynamically (client-side only) to avoid SSR issues
@@ -66,11 +65,19 @@ import React from 'react';
 const validAspects = aspects.filter(a => a.id !== 'settings').map(a => a.id);
 
 export default function MiniAppPage() {
+  const [chat, setChat] = React.useState(false);
   const params = useParams();
   const router = useRouter();
   const aspectId = params.aspect as string;
   const { setCurrentAspect, theme } = useAppStore();
   
+  const [wide,setWide]=React.useState(false);
+  useEffect(()=>{
+    const query=window.matchMedia('(min-width: 1024px)');
+    const sync=()=>setWide(query.matches);
+    sync();query.addEventListener('change',sync);
+    return ()=>query.removeEventListener('change',sync);
+  },[]);
   const aspectConfig = aspects.find(a => a.id === aspectId);
   const Icon = aspectConfig?.icon;
   
@@ -88,7 +95,7 @@ export default function MiniAppPage() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex-shrink-0 px-6 py-4 flex items-center gap-4 border-b border-white/5">
+      <div className="flex-shrink-0 px-3 lg:px-6 py-3 flex items-center gap-2 lg:gap-4 border-b border-white/5">
         <Button
           variant="ghost"
           size="icon"
@@ -124,15 +131,16 @@ export default function MiniAppPage() {
             Mini-App Dashboard
           </p>
         </div>
+        <Button className="lg:hidden" onClick={() => setChat(!chat)}>{chat ? 'Overview' : 'Chat'}</Button>
         <Badge
-          className="text-xs"
+          className="hidden lg:flex text-xs"
           style={{ 
             backgroundColor: `${aspectConfig.color}20`,
             color: aspectConfig.color 
           }}
         >
           <Sparkles className="h-3 w-3 mr-1" />
-          AI Powered
+          Overview
         </Badge>
       </div>
 
@@ -140,13 +148,13 @@ export default function MiniAppPage() {
       <div className="flex-1 overflow-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 h-full">
           {/* Left: Dashboard */}
-          <div className="p-6 overflow-auto border-r border-white/5">
+          <div className={cn("min-w-0 p-3 lg:p-6 overflow-auto border-r border-white/5", chat && "hidden lg:block")}>
             <MiniAppContent aspectId={aspectId as AspectType} theme={theme} color={aspectConfig.color} />
           </div>
           
           {/* Right: Chat - Aspect-specific mode */}
-          <div className="h-full overflow-hidden">
-            <ProactiveChat mode="aspect" />
+          <div className={cn("min-w-0 h-full overflow-hidden", !chat && "hidden lg:block")}>
+            {(chat||wide) && <ProactiveChat mode="aspect" />}
           </div>
         </div>
       </div>
@@ -156,24 +164,6 @@ export default function MiniAppPage() {
 
 // Aspect-specific dashboard content
 function MiniAppContent({ aspectId, theme, color }: { aspectId: AspectType; theme: 'dark' | 'light'; color: string }) {
-  const { trips: userTrips, autoConvertCompleted } = useTrips();
-  const { items: userBucketList, convertToTrip } = useBucketList();
-  const { places: userVisitedPlaces } = useVisitedPlaces();
-  
-  // Auto-convert completed trips on mount
-  React.useEffect(() => {
-    autoConvertCompleted();
-  }, [autoConvertCompleted]);
-  
-  // Travel-related state (must be at top level, not inside switch)
-  const [showTripDialog, setShowTripDialog] = React.useState(false);
-  const [showBucketDialog, setShowBucketDialog] = React.useState(false);
-  const [showPlaceDialog, setShowPlaceDialog] = React.useState(false);
-  const [editingTrip, setEditingTrip] = React.useState<typeof userTrips[0] | null>(null);
-  const [editingBucketItem, setEditingBucketItem] = React.useState<typeof userBucketList[0] | null>(null);
-  const [editingPlace, setEditingPlace] = React.useState<typeof userVisitedPlaces[0] | null>(null);
-  const [convertingBucketItem, setConvertingBucketItem] = React.useState<typeof userBucketList[0] | null>(null);
-  
   // Memoized current date for friends calculation
   const now = useMemo(() => new Date(), []);
   
@@ -191,6 +181,7 @@ function MiniAppContent({ aspectId, theme, color }: { aspectId: AspectType; them
     case 'finance':
       return (
         <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">Preview · Sample data</p>
           {/* Stats */}
           <div className="grid grid-cols-2 gap-3">
             <Card className={cn("border", cardBg)}>
@@ -302,6 +293,75 @@ function MiniAppContent({ aspectId, theme, color }: { aspectId: AspectType; them
       );
 
     case 'travel':
+      return <TravelPanel theme={theme} color={color}/>;
+
+    case 'sports':
+      return <Training />;
+    case 'business':
+      return (
+        <div className="h-full">
+          <Card className={cn("border h-full", cardBg)}>
+            <CardContent className="p-3 h-full">
+              <FolderBrowser
+                folders={businessFolders}
+                aspectColor={color}
+                title="Business Files"
+                onAIQuery={(context) => {
+                  // This would trigger the AI chat with the selected context
+                  console.log('AI Query with context:', context);
+                }}
+              />
+            </CardContent>
+          </Card>
+        </div>
+      );
+
+    case 'films':
+      return <TV />;
+
+    default:
+      return (
+        <div className="flex flex-col items-center justify-center h-full text-center p-8">
+          <div 
+            className="w-20 h-20 rounded-3xl flex items-center justify-center mb-4"
+            style={{ backgroundColor: `${color}20` }}
+          >
+            <Sparkles className="h-10 w-10" style={{ color }} />
+          </div>
+          <h3 className={cn("text-xl font-bold mb-2", textPrimary)}>
+            {aspects.find(a => a.id === aspectId)?.name} Dashboard
+          </h3>
+          <p className={cn("text-sm max-w-xs", textSecondary)}>
+            This mini-app is under development.
+          </p>
+        </div>
+      );
+  }
+}
+
+
+function TravelPanel({theme,color}:{theme:'dark'|'light';color:string}) {
+  const { trips: userTrips, autoConvertCompleted } = useTrips();
+  const { items: userBucketList, convertToTrip } = useBucketList();
+  const { places: userVisitedPlaces } = useVisitedPlaces();
+  
+  // Auto-convert completed trips on mount
+  React.useEffect(() => {
+    autoConvertCompleted();
+  }, [autoConvertCompleted]);
+  
+  // Travel-related state (must be at top level, not inside switch)
+  const [showTripDialog, setShowTripDialog] = React.useState(false);
+  const [showBucketDialog, setShowBucketDialog] = React.useState(false);
+  const [showPlaceDialog, setShowPlaceDialog] = React.useState(false);
+  const [editingTrip, setEditingTrip] = React.useState<typeof userTrips[0] | null>(null);
+  const [editingBucketItem, setEditingBucketItem] = React.useState<typeof userBucketList[0] | null>(null);
+  const [editingPlace, setEditingPlace] = React.useState<typeof userVisitedPlaces[0] | null>(null);
+  const [convertingBucketItem, setConvertingBucketItem] = React.useState<typeof userBucketList[0] | null>(null);
+  
+  const cardBg = theme === 'light' ? 'bg-white/80 border-slate-200/50' : 'bg-white/5 border-white/10';
+  const textPrimary = theme === 'light' ? 'text-slate-900' : 'text-white';
+  const textSecondary = theme === 'light' ? 'text-slate-500' : 'text-white/50';
       const statusConfig = {
         dream: { label: 'Dream', icon: Heart, color: '#EC4899' },
         planning: { label: 'Planning', icon: Clock, color: '#F59E0B' },
@@ -412,8 +472,8 @@ function MiniAppContent({ aspectId, theme, color }: { aspectId: AspectType; them
                 </div>
                           {trip.start_date && (
                             <p className={cn("text-sm mb-2", textSecondary)}>
-                              {new Date(trip.start_date).toLocaleDateString()}
-                              {trip.end_date && ` - ${new Date(trip.end_date).toLocaleDateString()}`}
+                              {parseISO(trip.start_date).toLocaleDateString()}
+                              {trip.end_date && ` - ${parseISO(trip.end_date).toLocaleDateString()}`}
                             </p>
                           )}
                           {trip.budget && trip.current_saved !== null && trip.current_saved !== undefined && (
@@ -577,46 +637,4 @@ function MiniAppContent({ aspectId, theme, color }: { aspectId: AspectType; them
         />
       </>
       );
-
-    case 'business':
-      return (
-        <div className="h-full">
-          <Card className={cn("border h-full", cardBg)}>
-            <CardContent className="p-3 h-full">
-              <FolderBrowser
-                folders={businessFolders}
-                aspectColor={color}
-                title="Business Files"
-                onAIQuery={(context) => {
-                  // This would trigger the AI chat with the selected context
-                  console.log('AI Query with context:', context);
-                }}
-              />
-            </CardContent>
-          </Card>
-        </div>
-      );
-
-    case 'films':
-      return <TV />;
-
-    default:
-      return (
-        <div className="flex flex-col items-center justify-center h-full text-center p-8">
-          <div 
-            className="w-20 h-20 rounded-3xl flex items-center justify-center mb-4"
-            style={{ backgroundColor: `${color}20` }}
-          >
-            <Sparkles className="h-10 w-10" style={{ color }} />
-          </div>
-          <h3 className={cn("text-xl font-bold mb-2", textPrimary)}>
-            {aspects.find(a => a.id === aspectId)?.name} Dashboard
-          </h3>
-          <p className={cn("text-sm max-w-xs", textSecondary)}>
-            This mini-app is under development. Use the chat to interact with your data.
-          </p>
-        </div>
-      );
-  }
 }
-

@@ -1622,7 +1622,7 @@ async function createEvent(userId: string, args: Record<string, unknown>): Promi
       title: args.title as string,
       description: (args.description as string) || null,
       aspect: (args.aspect as string) || 'events',
-      type: 'event',
+      type: args.type === 'job' ? 'job' : 'personal',
       start_date: startDate,
       end_date: (args.end_date as string) || null,
       all_day: (args.all_day as boolean) || false,

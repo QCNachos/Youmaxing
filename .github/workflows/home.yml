@@ -1,0 +1,49 @@
+name: Private home database
+on:
+  pull_request:
+    paths:
+      - 'scripts/home/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/home.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+jobs:
+  node20:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.20.2'
+      - run: node --test tests/home-phone.test.mjs tests/home-backup.test.mjs
+      - name: Run the launcher twice with Node 20 and retain system Node
+        run: |
+          set -eo pipefail
+          node scripts/home/start.mjs --runtime-check | grep 'Youmaxing Node v24[.]'
+          npm_config_offline=true node scripts/home/start.mjs --runtime-check | grep 'Youmaxing Node v24[.]'
+          test "$(node --version)" = "v20.20.2"
+  home:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start a clean isolated database and test account sessions
+        run: node scripts/home/database.mjs --test
+      - name: Back up and restart the populated database before checking the same login
+        run: node scripts/home/database.mjs --upgrade
+      - name: Verify login through Next and synchronize two sessions
+        run: |
+          npm ci
+          node scripts/home/smoke.mjs
+      - name: Show sanitized container errors
+        if: failure()
+        run: |
+          cd "$HOME/.youmaxing-home/docker"
+          docker compose -p youmaxing-home -f home.json logs --tail 80 auth db rest api-gw 2>&1 | grep -iE 'error|failed|fatal|denied|unhealthy' | sed -E 's/[[:alnum:]_+\/=-]{24,}/[redacted]/g' | tail -20 || true

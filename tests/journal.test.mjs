@@ -1,3 +1,4 @@
+import "./life.test.mjs";
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/journal.html', import.meta.url),'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 
-async function open(storage = new Map(), hosted=false, model) {
+async function open(storage = new Map(), hosted=false, model, Voice, search='',mockFetch) {
   const elements = {};
   class Element {
     value = '';
@@ -22,10 +23,10 @@ async function open(storage = new Map(), hosted=false, model) {
   for(const [,id] of html.matchAll(/ id="(\w+)"/g)) elements[id]=new Element();
   await runInNewContext(script,{
     document:{getElementById:id=>elements[id],createElement:()=>new Element()},
-    location:{protocol:hosted?'https:':'file:'},
+    URLSearchParams,location:{search,protocol:hosted?'https:':'file:'},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
-    fetch:async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})},
-    window:{LanguageModel:model,SpeechRecognition:class {
+    fetch:mockFetch||(async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})}),
+    window:{setTimeout,LanguageModel:model,SpeechRecognition:Voice||class {
       start(){
         this.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:'500 ml water'}}]});
         this.onend();
@@ -107,4 +108,82 @@ test('local AI previews validated suggestions and preserves manual corrections',
   assert.equal(ui.mood.value,'7');
   assert.equal(ui.areas.querySelectorAll()[0].value,'Draft completed');
   assert.ok(closed);
+});
+
+test('interim speech survives early end, revisions replace words and retain the existing note',async()=>{
+  const sessions=[];
+  const ui=await open(new Map(),false,null,class {start(){sessions.push(this)}});
+  ui.note.value='Morning.';
+  ui.mic.onclick();
+  const voice=sessions[0];
+  assert.equal(voice.interimResults,true);
+  for(const transcript of ['I ran','I ran outside']){
+    voice.onresult({results:[{isFinal:false,0:{transcript}}]});
+  }
+  voice.onend();
+  assert.equal(ui.note.value,'Morning. I ran outside');
+  assert.equal(ui.note.readOnly,false);
+  assert.equal(await ui.save.onclick(),true);
+});
+test('permission failure releases controls and explains keyboard fallback',async()=>{
+  const ui=await open(new Map(),false,null,class {start(){this.onerror({error:'not-allowed'});this.onend()}});
+  ui.mic.onclick();
+  assert.match(ui.speech.textContent,/Allow microphone/);
+  assert.equal(ui.save.disabled,false);
+});
+test('empty sessions retry only once and manual stop does not restart',async()=>{
+  let starts=0;
+  const ui=await open(new Map(),false,null,class {
+    start(){if(++starts<=2)this.onend()}
+    stop(){this.onend()}
+  });
+  ui.mic.onclick();
+  await new Promise(resolve=>setTimeout(resolve,400));
+  assert.equal(starts,2);
+  assert.match(ui.speech.textContent,/No words/);
+  ui.mic.onclick();ui.mic.onclick();
+  assert.equal(ui.save.disabled,false);
+  assert.equal(starts,3);
+});
+
+test('home day link respects local calendar date, skips missing days and counts zero',async()=>{
+  const book={};
+  for(const [d,minutes] of [[1,10],[3,20],[5,30],[9,0],[12,60],[14,30]]){
+    book['2026-12-'+String(d).padStart(2,'0')]={minutes:String(minutes)};
+  }
+  const storage=new Map([['youmaxing.daybook.v1',JSON.stringify({book,revision:1})]]);
+  const ui=await open(storage,false,null,null,'?day=2026-12-14');
+  assert.equal(ui.date.value,'2026-12-14');
+  assert.equal(ui.minutes.value,'30');
+  assert.match(ui.trend.textContent,/Active min  \+10 \(3 vs 3 days\)/);
+  await ui.prev.onclick();
+  assert.match(ui.trend.textContent,/at least 3 days/);
+});
+
+test('voice fill separates deep work from active minutes and captures body weight',async()=>{
+  const ui=await open();
+  ui.note.value='90 minutes of deep work. Weight 184.5 lb. 40 minutes hockey.';
+  ui.extract.onclick();
+  assert.equal(ui.focusMinutes.value,'90');
+  assert.equal(ui.weight.value,'184.5');
+  assert.equal(ui.minutes.value,'40');
+});
+test('linked minutes are never copied into the journal when saving a note',async()=>{
+  let saved;
+  const ui=await open(new Map(),true,null,null,'?day=2026-12-02',async(url,options)=>{
+    if(options.method==='PUT'){
+      saved=JSON.parse(options.body).book;
+      return {ok:true,json:async()=>({revision:2})};
+    }
+    return {ok:true,json:async()=>url.includes('/review')?
+      {userId:'user',days:[{date:'2026-12-02',trainingMinutes:45,workouts:1}]}:
+      {user_id:'user',revision:1,book:{}}};
+  });
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.match(ui.minutes.placeholder,/45/);
+  ui.note.value='45 minutes hockey.';
+  ui.extract.onclick();
+  assert.equal(ui.minutes.value,'');
+  assert.equal(await ui.save.onclick(),true);
+  assert.equal(saved['2026-12-02'].minutes,undefined);
 });

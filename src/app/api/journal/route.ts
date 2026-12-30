@@ -1,3 +1,6 @@
+import { combine,shift } from '@/lib/life';
+import { timezone } from '@/lib/activity';
+import { addDays, format, isValid, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
 import { isDemoMode } from '@/lib/env';
 
@@ -13,10 +16,42 @@ async function account() {
   return { db, user };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (isDemoMode) return reply({ demo: true });
   const { db, user } = await account();
   if (!user) return reply({}, 401);
+  const day = new URL(request.url).searchParams.get('overview');
+  if (day !== null) {
+    const date = parseISO(day);
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || !isValid(date)) return reply({}, 400);
+    const [journal, tasks, sessions] = await Promise.all([
+      db.from('journals').select('book').eq('user_id', user.id).maybeSingle(),
+      db.from('daily_tasks').select('title,status,priority').eq('user_id',user.id).eq('target_date',day),
+      db.from('training_logs').select('session_day,completed_at,duration_minutes,session_details').eq('user_id',user.id)
+        .or('session_day.eq.'+day+',and(session_day.is.null,completed_at.gte.'+shift(day,-1)+'T00:00:00Z,completed_at.lt.'+shift(day,2)+'T00:00:00Z)')
+    ]);
+    if(journal.error) return reply({},503);
+    // Return only the fields displayed on Home. No notes or project logs.
+    const book = (journal.data?.book ?? {}) as Record<string, Record<string, unknown>>;
+    const days = Array.from({length:7},(_,i)=>format(addDays(date,-i),'yyyy-MM-dd'));
+    const entry = book[day] || {};
+    const summary=combine(book,[day],{sessions:sessions.data||[],tasks:[],meals:[],events:[]},timezone(new URL(request.url).searchParams.get('zone')))[0];
+    const trainingMinutes=summary.trainingMinutes??null;
+    const priority = book[days[1]]?.tomorrow;
+    const checks = Array.isArray(entry.checks) ? entry.checks : [];
+    const habits = Array.isArray(book.habits) ? book.habits : [];
+    const weights: Record<string,number> = {high:3,medium:2,low:1};
+    const open = tasks.data?.filter(t=>t.status!=='completed' && t.status!=='cancelled')
+      .sort((a,b)=>(weights[b.priority]||0)-(weights[a.priority]||0));
+    return reply({
+      day, logged:days.map(key=>Boolean(book[key])),
+      priority: typeof priority==='string'? priority:'',
+      trainingMinutes,
+      metrics: [summary.sleep,summary.minutes,summary.steps,summary.water,summary.weight,summary.focusMinutes].map(v=>v===undefined?null:String(v)),
+      habits: [checks.filter(c=>c?.done===true).length,Array.isArray(entry.checks)?checks.length:habits.length],
+      tasks: open ? {remaining:open.length,first:open[0]?.title} : null
+    });
+  }
   const { data, error } = await db.from('journals').select('*').eq('user_id', user.id).maybeSingle();
   if (error) return reply({}, 503);
   return reply(data ?? { user_id: user.id, revision: 0, book: {} });
