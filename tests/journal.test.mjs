@@ -1,3 +1,4 @@
+import "./life.test.mjs";
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import test from 'node:test';
 const html = readFileSync(new URL('../public/journal.html', import.meta.url),'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 
-async function open(storage = new Map(), hosted=false, model, Voice, search='') {
+async function open(storage = new Map(), hosted=false, model, Voice, search='',mockFetch) {
   const elements = {};
   class Element {
     value = '';
@@ -24,7 +25,7 @@ async function open(storage = new Map(), hosted=false, model, Voice, search='') 
     document:{getElementById:id=>elements[id],createElement:()=>new Element()},
     URLSearchParams,location:{search,protocol:hosted?'https:':'file:'},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
-    fetch:async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})},
+    fetch:mockFetch||(async (_,options)=>options.method==='PUT'?{status:409}:{ok:true,json:async()=>({book:{},revision:1,user_id:'user'})}),
     window:{setTimeout,LanguageModel:model,SpeechRecognition:Voice||class {
       start(){
         this.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:'500 ml water'}}]});
@@ -157,4 +158,32 @@ test('home day link respects local calendar date, skips missing days and counts 
   assert.match(ui.trend.textContent,/Active min  \+10 \(3 vs 3 days\)/);
   await ui.prev.onclick();
   assert.match(ui.trend.textContent,/at least 3 days/);
+});
+
+test('voice fill separates deep work from active minutes and captures body weight',async()=>{
+  const ui=await open();
+  ui.note.value='90 minutes of deep work. Weight 184.5 lb. 40 minutes hockey.';
+  ui.extract.onclick();
+  assert.equal(ui.focusMinutes.value,'90');
+  assert.equal(ui.weight.value,'184.5');
+  assert.equal(ui.minutes.value,'40');
+});
+test('linked minutes are never copied into the journal when saving a note',async()=>{
+  let saved;
+  const ui=await open(new Map(),true,null,null,'?day=2026-12-02',async(url,options)=>{
+    if(options.method==='PUT'){
+      saved=JSON.parse(options.body).book;
+      return {ok:true,json:async()=>({revision:2})};
+    }
+    return {ok:true,json:async()=>url.includes('/review')?
+      {userId:'user',days:[{date:'2026-12-02',trainingMinutes:45,workouts:1}]}:
+      {user_id:'user',revision:1,book:{}}};
+  });
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.match(ui.minutes.placeholder,/45/);
+  ui.note.value='45 minutes hockey.';
+  ui.extract.onclick();
+  assert.equal(ui.minutes.value,'');
+  assert.equal(await ui.save.onclick(),true);
+  assert.equal(saved['2026-12-02'].minutes,undefined);
 });

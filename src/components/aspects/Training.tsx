@@ -1,8 +1,9 @@
 'use client';
+import Link from "next/link";
 
 import { useState } from 'react';
 import { AspectLayout, EmptyState } from './AspectLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -13,7 +14,7 @@ import {
   Dumbbell, 
   Flame, 
   Timer, 
-  TrendingUp, 
+ 
   Zap,
   Heart,
   Target,
@@ -457,44 +458,12 @@ export function Training() {
                 compact
               />
               
-              {/* Quick Stats Card */}
-            <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4 text-green-500" />
-                  Personal Bests
-                </CardTitle>
-              </CardHeader>
-                <CardContent className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className={cn(
-                    "text-sm",
-                      theme === 'light' ? "text-slate-600" : "text-white/70"
-                  )}>
-                    Longest Run
-                  </span>
-                  <Badge variant="secondary">10 km</Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className={cn(
-                    "text-sm",
-                      theme === 'light' ? "text-slate-600" : "text-white/70"
-                  )}>
-                    Longest Streak
-                  </span>
-                  <Badge variant="secondary">14 days</Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className={cn(
-                    "text-sm",
-                      theme === 'light' ? "text-slate-600" : "text-white/70"
-                  )}>
-                    Most Active Week
-                  </span>
-                  <Badge variant="secondary">6 workouts</Badge>
-                </div>
-              </CardContent>
-            </Card>
+              <Card><CardContent className="p-4 space-y-3">
+                <h3 className="font-semibold">Recent workouts</h3>
+                <p className="text-sm text-muted-foreground">{workouts.length} sessions loaded · longest recorded distance {workouts.some(w=>w.distance_km!=null)?Math.max(...workouts.map(w=>w.distance_km??0)).toFixed(1)+' km':'—'}</p>
+                <a className="block text-primary text-sm" href={'/journal.html?theme='+theme+'#minutes'}>Review today’s total activity ↗</a>
+                <Link className="block text-primary text-sm" href="/review#patterns">Explore activity & sleep ↗</Link>
+              </CardContent></Card>
           </div>
           </div>
         </TabsContent>

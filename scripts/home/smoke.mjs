@@ -62,6 +62,24 @@ try{
   assert.equal(trainingDay.logs[0].distance_km,5);
   const otherDay=await (await fetch(training+'?startDate=2026-01-03&endDate=2026-01-03',{headers:second})).json();
   assert.equal(otherDay.logs.length,0);
+  const review=origin+'/api/review?day=2026-01-02&zone=America%2FToronto';
+  assert.equal((await fetch(review)).status,401);
+  const getReport=async()=>{
+    const response=await fetch(review,{headers:second});
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  const report=await getReport();
+  assert.equal(report.days.at(-1).minutes,31);
+  const goal={name:'Movement',kind:'minutes',target:100,start:'2026-01-01',due:'2026-02-01',completed:false};
+  const saveGoal=()=>fetch(review,{method:'PUT',headers:{...first,'content-type':'application/json'},
+    body:JSON.stringify({revision:report.revision,userId:report.userId,goals:[goal]})});
+  assert.equal((await saveGoal()).status,200);
+  assert.equal((await saveGoal()).status,409);
+  assert.equal((await getReport()).results[0].value,31);
+  const updated=await (await fetch(endpoint,{headers:second})).json();
+  assert.deepEqual(updated.book.longGoals,[goal]);
+  assert.deepEqual(updated.book['2026-01-02'],payload.book['2026-01-02']);
   console.log('Full dashboard, two account sessions and stale write protection passed');
 }finally{
   process.kill(-server.pid,'SIGTERM');

@@ -14,6 +14,8 @@ export function useCalendarEvents(month: Date) {
   const userId=user?.id;
   const {trips}=useTrips();
   const [rows,setRows]=useState<CalendarEvent[]>([]);
+  const [history,setHistory]=useState<CalendarEvent[]>([]);
+  const [historyError,setHistoryError]=useState(false);
   const [version,refresh]=useState(0);
   const [saving,setSaving]=useState(false);
   const [issue,setIssue]=useState('');
@@ -41,9 +43,28 @@ export function useCalendarEvents(month: Date) {
       }));
     }
     load(userId);
+    const until=format(addDays(parseISO(start),41),'yyyy-MM-dd');
+    const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const controller=new AbortController();
+    fetch('/api/review?scope=calendar&day='+until+'&zone='+encodeURIComponent(zone),{signal:controller.signal,cache:'no-store'})
+      .then(async res=>{
+        if(!res.ok)throw Error();
+        const data=await res.json();
+        if(cancelled)return;
+        const results:CalendarEvent[]=[];
+        for(const row of data.days){
+          const record={date:parseISO(row.date),type:'personal',priority:'low',status:'completed'} as const;
+          if(row.minutes!=null||row.workouts)results.push({...record,id:'movement-'+row.date,aspect:'training',source:'training',
+            title:(row.workouts?row.workouts+' workout(s)':'Activity')+(row.minutes!=null?' · '+row.minutes+' min':'')});
+          if(row.meals)results.push({...record,id:'nutrition-'+row.date,aspect:'food',source:'food',title:row.meals+' meals logged'});
+          if(row.logged)results.push({...record,id:'journal-'+row.date,aspect:'events',source:'events',title:'Journal check-in'});
+        }
+        setHistory(results);setHistoryError(false);
+      }).catch(()=>{if(!cancelled){setHistory([]);setHistoryError(true)}});
+
     window.addEventListener('focus',reload);
     window.addEventListener('youmaxing:events',reload);
-    return ()=>{cancelled=true;window.removeEventListener('focus',reload);window.removeEventListener('youmaxing:events',reload)};
+    return ()=>{cancelled=true;controller.abort();window.removeEventListener('focus',reload);window.removeEventListener('youmaxing:events',reload)};
   },[userId,start,end,version]);
 
   async function saveEvent(event:CalendarEvent, remove=false) {
@@ -68,7 +89,7 @@ export function useCalendarEvents(month: Date) {
     } finally {setSaving(false)}
   }
 
-  const events=useMemo(()=>[...rows,...tripsToCalendarEvents(trips)]
-    .sort((a,b)=>(a.time||'').localeCompare(b.time||'')),[rows,trips]);
-  return {events,saveEvent,saving,issue,ready:Boolean(userId)};
+  const events=useMemo(()=>[...rows,...tripsToCalendarEvents(trips),...history]
+    .sort((a,b)=>(a.time||'').localeCompare(b.time||'')),[rows,trips,history]);
+  return {events,saveEvent,saving,issue:issue||(historyError?'Linked activity unavailable.':''),ready:Boolean(userId)};
 }

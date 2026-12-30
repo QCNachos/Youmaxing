@@ -1,3 +1,5 @@
+import { combine,shift } from '@/lib/life';
+import { timezone } from '@/lib/activity';
 import { addDays, format, isValid, parseISO } from 'date-fns';
 import { createClient } from '@/lib/supabase/server';
 import { isDemoMode } from '@/lib/env';
@@ -25,18 +27,16 @@ export async function GET(request: Request) {
     const [journal, tasks, sessions] = await Promise.all([
       db.from('journals').select('book').eq('user_id', user.id).maybeSingle(),
       db.from('daily_tasks').select('title,status,priority').eq('user_id',user.id).eq('target_date',day),
-      db.from('training_logs').select('duration_minutes,session_details').eq('user_id',user.id).eq('session_day',day)
+      db.from('training_logs').select('session_day,completed_at,duration_minutes,session_details').eq('user_id',user.id)
+        .or('session_day.eq.'+day+',and(session_day.is.null,completed_at.gte.'+shift(day,-1)+'T00:00:00Z,completed_at.lt.'+shift(day,2)+'T00:00:00Z)')
     ]);
     if(journal.error) return reply({},503);
     // Return only the fields displayed on Home. No notes or project logs.
     const book = (journal.data?.book ?? {}) as Record<string, Record<string, unknown>>;
     const days = Array.from({length:7},(_,i)=>format(addDays(date,-i),'yyyy-MM-dd'));
     const entry = book[day] || {};
-    const seconds=sessions.data?.reduce((sum,s)=>{
-      const exact=(s.session_details as {duration_seconds?:number}|null)?.duration_seconds;
-      return sum+(typeof exact==='number'?exact:(s.duration_minutes||0)*60);
-    },0);
-    const trainingMinutes=seconds?Math.round(seconds/60):null;
+    const summary=combine(book,[day],{sessions:sessions.data||[],tasks:[],meals:[],events:[]},timezone(new URL(request.url).searchParams.get('zone')))[0];
+    const trainingMinutes=summary.trainingMinutes??null;
     const priority = book[days[1]]?.tomorrow;
     const checks = Array.isArray(entry.checks) ? entry.checks : [];
     const habits = Array.isArray(book.habits) ? book.habits : [];
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       day, logged:days.map(key=>Boolean(book[key])),
       priority: typeof priority==='string'? priority:'',
       trainingMinutes,
-      metrics: ['sleep','minutes','steps','water'].map(key=>typeof entry[key]==='string'?entry[key]:null),
+      metrics: [summary.sleep,summary.minutes,summary.steps,summary.water,summary.weight,summary.focusMinutes].map(v=>v===undefined?null:String(v)),
       habits: [checks.filter(c=>c?.done===true).length,Array.isArray(entry.checks)?checks.length:habits.length],
       tasks: open ? {remaining:open.length,first:open[0]?.title} : null
     });

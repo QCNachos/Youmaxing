@@ -32,7 +32,7 @@ export function MiniAppDashboard({onCalendar}: {onCalendar:()=>void}) {
       const request = new AbortController();
       controller = request;
       try {
-        const res=await fetch('/api/journal?overview='+day,{cache:'no-store',signal:request.signal});
+        const res=await fetch('/api/journal?overview='+day+'&zone='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone),{cache:'no-store',signal:request.signal});
         if(!res.ok) throw Error();
         const data=await res.json();
         if(!request.signal.aborted){setOverview(data);setFailed(false)}
@@ -64,6 +64,11 @@ export function MiniAppDashboard({onCalendar}: {onCalendar:()=>void}) {
         <BookOpen size={16}/>{data?.logged[0]?'Continue journal':'Check in'}
       </a>
     </div>
+    <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary">
+      <Link href="/review">Weekly review ↗</Link>
+      <Link href="/review#patterns">Correlations</Link>
+      <Link href="/review#goals">Goals</Link>
+    </div>
     {failed ? <button onClick={()=>setRetry(n=>n+1)}>Couldn’t load today. Try again</button> :
       overview?.demo ? <p>Open your journal for this browser’s entries.</p> :
       !data ? <p role="status">Loading your day…</p> : <>
@@ -78,10 +83,10 @@ export function MiniAppDashboard({onCalendar}: {onCalendar:()=>void}) {
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {['Sleep','Active min','Steps','Water'].map((label,i)=>
-          <a href={href+'#'+['sleep','minutes','steps','water'][i]} key={label} className="rounded-xl border border-border p-3 flex flex-wrap items-center justify-between gap-1">
+        {['Sleep','Active min','Steps','Water','Weight','Deep work'].map((label,i)=>
+          <a href={href+'#'+['sleep','minutes','steps','water','weight','focusMinutes'][i]} key={label} className="rounded-xl border border-border p-3 flex flex-wrap items-center justify-between gap-1">
             <span className="text-xs text-muted-foreground">{label}</span>
-            <strong className="text-sm">{data.metrics[i]===null?(i===1&&data.trainingMinutes!==null?data.trainingMinutes+' min':'+ Log'):Number(data.metrics[i]).toLocaleString('en-CA')+[' h',' min','',' L'][i]}</strong>
+            <strong className="text-sm">{data.metrics[i]===null?(i===1&&data.trainingMinutes!==null?data.trainingMinutes+' min':'+ Log'):Number(data.metrics[i]).toLocaleString('en-CA')+[' h',' min','',' L',' lb',' min'][i]}</strong>
           </a>)}
       </div>
       {data.trainingMinutes!==null && <Link href="/training" className="block text-sm text-muted-foreground">Training log · {data.trainingMinutes} min today ↗</Link>}
@@ -94,7 +99,7 @@ export function MiniAppDashboard({onCalendar}: {onCalendar:()=>void}) {
           {format(d,'EEE')}<b className="block mt-1">{format(d,'d')}</b>
         </a>;
       })}</div>}
-      <a href={href+'#stats'} className="block text-sm font-medium text-primary">Compare this week with last week →</a>
+      <Link href="/review" className="block text-sm font-medium text-primary">Compare this week with last week →</Link>
       <a href={href+'#tomorrow'} className="block text-sm font-medium text-primary pb-3">Set tomorrow’s priorities →</a>
     </>}
   </section>;

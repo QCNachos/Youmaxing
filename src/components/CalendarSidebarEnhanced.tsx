@@ -394,6 +394,7 @@ export function CalendarSidebarEnhanced({initialDay,startTasks=false}:{initialDa
       </div>
 
       </>}
+      {date && <a className="py-2 px-4 text-sm text-primary border-t" href={'/journal.html?day='+format(date,'yyyy-MM-dd')}>Review activity & journal for {format(date,'MMM d')} ↗</a>}
       {/* Type Filter */}
       <div className="px-3 py-2 border-t border-border flex-shrink-0">
         <div className="flex items-center justify-between">
@@ -496,7 +497,7 @@ export function CalendarSidebarEnhanced({initialDay,startTasks=false}:{initialDa
                     {todayEvents.map((event) => (
                       <div
                         key={event.id}
-                        onClick={() => event.source==='manual' ? alert([event.title,event.time,event.description].filter(Boolean).join('\n')) : goToAspect(event.aspect)}
+                        onClick={() => event.source==='manual' ? alert([event.title,event.time,event.description].filter(Boolean).join('\n')) : event.status==='completed'&&event.source!=='travel'?window.location.assign('/journal.html?day='+format(event.date,'yyyy-MM-dd')):goToAspect(event.aspect)}
                         className="p-2 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer border border-transparent hover:border-border group"
                       >
                         <div className="flex items-start gap-2">
